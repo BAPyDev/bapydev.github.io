@@ -181,18 +181,47 @@ function eqSettings(response, centers) {
 const $ = id => document.getElementById(id);
 const status = $('status');
 const accent = '#78adff';
-const beforeColor = '#ff818b';
+const savedColor = '#ffad69';
 const noiseColor = '#f39d72';
 const referenceColor = '#a6acff';
 const rawColor = '#93a4ae';
 const noiseEnd = 2.1;
 const noiseStart = .24;
 const filterEnd = 2.85;
-let current, before, track, active;
+let current, track, active;
 let microphoneTrace, preliminaryResponse;
-let mode = 'sweep', monitor, monitorTicket = 0, micPending = false;
+const comparisonFrames = {};
+function drawComparison() {
+  if (mode === 'auto') {
+    draw($('auto-spectrum'), microphoneTrace ? [{color:accent,points:microphoneTrace}] : [], true);
+    return;
+  }
+  if (mode !== 'sweep' && mode !== 'track') return;
+  const saved = comparisonFrames[mode];
+  const lines = [];
+  if (saved) lines.push({color:referenceColor,points:saved.source});
+  const mic = microphoneTrace || saved?.mic;
+  if (mic) lines.push({color:accent,points:mic});
+  draw($('comparison-chart'),lines,true);
+}
+let lastMeasurementMode = 'sweep';
+let mode = 'auto', monitor, monitorTicket = 0, micPending = false;
+let sweepPlayback;
+function sweepLabel(){return sweepPlayback ? 'Stop playback' : monitor ? 'Run sweep · 20 Hz–20 kHz' : 'Play without microphone';}
+for (const button of document.querySelectorAll('.mic-connect')) {
+  button.onclick = () => { if (!monitor && !micPending && !active) startMonitor(); };
+}
 function micUI() {
   const on = Boolean(monitor || active);
+  if (!active) $('measure').textContent = sweepLabel();
+  $('live-display').hidden = mode !== 'analyzer' || !on;
+  if (!on) updateMeter();
+  for (const button of document.querySelectorAll('.mic-connect')) {
+    const modes = button.dataset.for || (button.closest('footer') ? 'analyzer' : 'instrument');
+    button.hidden = on || !modes.split(' ').includes(mode);
+    button.disabled = micPending;
+  }
+  $('instrument-caption').textContent = monitor ? 'Reference (violet) · microphone (blue)' : 'Reference';
   $('monitor').setAttribute('aria-pressed', String(on));
   $('monitor').disabled = Boolean(active);
   $('mic-state').textContent = active ? 'Measurement' : micPending ? 'Connecting…' : on ? 'Live' : 'Off';
@@ -200,6 +229,7 @@ function micUI() {
 }
 function stopMonitor() {
   microphoneTrace = null;
+  if (mode === 'auto') drawComparison();
   monitorTicket++;
   micPending = false;
   if (monitor) {
@@ -223,7 +253,7 @@ async function startMonitor() {
     await context.resume();
     stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     if (ticket !== monitorTicket) { stream.getTracks().forEach(t=>t.stop()); await context.close(); return; }
-    const read = makeAnalyser(context,context.createMediaStreamSource(stream));
+    const read = makeAnalyser(context,context.createMediaStreamSource(stream),1,true);
     const m = {context,stream,frame:0, floor:null, samples:0, until:0};
     monitor = m; micPending = false; micUI();
     status.textContent = '';
@@ -231,6 +261,7 @@ async function startMonitor() {
     function tick(now) {
       if (monitor !== m) return;
       m.frame = requestAnimationFrame(tick);
+      if (active) return;
       if (now-last < 90) return;
       last = now;
       let power = read();
@@ -240,6 +271,7 @@ async function startMonitor() {
         if (now >= m.until) {m.until=0; $('noise-state').textContent='Noise floor applied'; $('noise-cut').textContent='Reset filter';}
       } else if (m.floor) power = power.map((v,i)=>v===null ? null : Math.max(0,v-m.floor[i]));
       microphoneTrace=referencePoints(power);
+      drawComparison();
       draw($('live-chart'),[{color:accent,points:microphoneTrace}],true);
       if(mode==='instrument' && !preview)drawReference();
     }
@@ -261,15 +293,21 @@ window.addEventListener('pagehide',stopMonitor);
 
 
 function updateButtons() {
-  $('measure').disabled = Boolean(active);
-  $('compare').disabled = Boolean(active) || !$('track').files.length;
+  const controls = [
+    ['measure', 'sweep', sweepLabel()],
+    ['compare', 'track', 'Start analysis'],
+    ['instrument-play', 'instrument', 'Play']
+  ];
+  for (const [id, tab, label] of controls) {
+    const measuring = active && mode === tab;
+    $(id).disabled = Boolean(active && !measuring) || (id === 'compare' && !$('track').files.length);
+    if (id !== 'instrument-play' || !preview) $(id).textContent = measuring ? 'Stop recording' : label;
+  }
   $('track').disabled = Boolean(active);
   $('offset').disabled = Boolean(active) || !$('track').files.length || Number($('offset').max) <= 0;
 
-  $('stop').hidden = !active;
   document.querySelectorAll('[data-tab]').forEach(tab=>tab.disabled=Boolean(active));
   for (const option of picker.children) option.disabled = Boolean(active);
-  $('instrument-play').disabled = $('instrument-measure').disabled = Boolean(active);
 }
 
 // Seek over RIFF chunks using their headers; the PCM payload stays on disk until capture.
@@ -309,7 +347,7 @@ async function decodeExcerpt(context,file,offset){
   v.setUint32(16,format.length,true);bytes.set(format,20);tag(20+format.length,'data');v.setUint32(24+format.length,length,true);
   return {buffer:await context.decodeAudioData(await new Blob([header,file.slice(pos+start,pos+start+length)]).arrayBuffer()),offset:0};
 }
-async function capture(file, offset, signal, instrument) {
+async function capture(file, offset, signal, instrument, filters = [], existingStream = null) {
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
     throw new Error('Open the analyzer over HTTPS or localhost in a browser with microphone access.');
   }
@@ -319,8 +357,8 @@ async function capture(file, offset, signal, instrument) {
   try {
     await context.resume();
     signal.throwIfAborted();
-    status.textContent = 'Waiting for microphone access…';
-    stream = await navigator.mediaDevices.getUserMedia({
+    if (mode !== 'auto') (mode === 'sweep' ? $('measure') : status).textContent = 'Waiting for microphone access…';
+    stream = existingStream || await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }
     });
     signal.throwIfAborted();
@@ -337,6 +375,26 @@ async function capture(file, offset, signal, instrument) {
     const marker = sweep(rate, .14, 650, 3900, .19);
     const testSweep = comparing ? null : sweep(rate, 4, 20, Math.min(20000, rate * .47), .22);
     let originals = [testSweep];
+    if (filters.some(b => b.gain)) {
+      const offline = new OfflineAudioContext(1, testSweep.length, rate);
+      const src = offline.createBufferSource();
+      src.buffer = offline.createBuffer(1, testSweep.length, rate);
+      src.buffer.copyToChannel(testSweep,0);
+      let tail = src;
+      for (const band of filters.filter(b => b.gain && b.hz < rate / 2)) {
+        const filter = offline.createBiquadFilter();
+        filter.type = 'peaking';
+        filter.frequency.value = band.hz;
+        filter.Q.value = band.q;
+        filter.gain.value = band.gain;
+        tail.connect(filter);
+        tail = filter;
+      }
+      tail.connect(offline.destination);
+      src.start();
+      originals = [(await offline.startRendering()).getChannelData(0)];
+      signal.throwIfAborted();
+    }
     if (comparing) {
       status.textContent = instrument ? 'Preparing reference…' : 'Opening track…';
       const excerpt = instrument ? {buffer: referenceBuffer(context, instrument),offset:0} : await decodeExcerpt(context,file,offset);
@@ -374,7 +432,7 @@ async function capture(file, offset, signal, instrument) {
     const output = context.createGain();
     output.gain.value = comparing ? .4 : 1;
     source.connect(output).connect(context.destination);
-    const micSpectrum = makeAnalyser(context, input);
+    const micSpectrum = makeAnalyser(context, input, 1, true);
     const sourceSpectrum = makeAnalyser(context, output, originals.length);
     const recorded = new Float32Array(playback.length + rate);
     let cursor = 0, previewMarker = -1;
@@ -434,7 +492,7 @@ async function capture(file, offset, signal, instrument) {
     if (source) { source.onended = null; source.disconnect(); }
     worklet?.port.close();
     input?.disconnect();
-    stream?.getTracks().forEach(mic => mic.stop());
+    if (!existingStream) stream?.getTracks().forEach(mic => mic.stop());
     await context.close();
   }
 }
@@ -459,6 +517,7 @@ function draw(canvas, series, spectrum = false, focusRange) {
     ctx.fillStyle = 'rgba(120, 173, 255, .13)';
     ctx.fillRect(x(focusRange[0]), top, x(focusRange[1]) - x(focusRange[0]), bottom - top);
   }
+  ctx.lineWidth = 1;
   ctx.font = '11px monospace';
   ctx.fillStyle = '#aec2bf';
   ctx.textBaseline = 'middle';
@@ -475,6 +534,29 @@ function draw(canvas, series, spectrum = false, focusRange) {
     ctx.fillText(hz < 1000 ? String(hz) : `${hz / 1000}k`, x(hz), bottom + 13);
   }
   for (const line of series) {
+    if (spectrum) {
+      const fill = ctx.createLinearGradient(0, top, 0, bottom);
+      fill.addColorStop(0, line.color);
+      fill.addColorStop(1, 'transparent');
+      ctx.save();
+      ctx.globalAlpha = .38;
+      ctx.fillStyle = fill;
+      let lastX = null, inSegment = false;
+      for (const point of line.points) {
+        if (point.db === null) {
+          if (lastX !== null) { ctx.lineTo(lastX, bottom); ctx.fill(); }
+          lastX = null; inSegment = false;
+          continue;
+        }
+        lastX = x(point.hz);
+        if (!Number.isFinite(lastX)) continue;
+        if (!inSegment) { ctx.beginPath(); ctx.moveTo(lastX,bottom); }
+        ctx.lineTo(lastX,y(point.db));
+        inSegment = true;
+      }
+      if (lastX !== null) { ctx.lineTo(lastX,bottom); ctx.fill(); }
+      ctx.restore();
+    }
     ctx.strokeStyle = line.color;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -489,7 +571,23 @@ function draw(canvas, series, spectrum = false, focusRange) {
   }
 }
 
-function makeAnalyser(context, input, channels = 1) {
+function updateMeter(db, hz) {
+  const level = Number.isFinite(db) ? Math.round(db) : null;
+  $('mic-meter').value = level ?? -90;
+  const value = level === null ? '—' : level + ' dBFS';
+  if ($('mic-level').value !== value) $('mic-level').value = value;
+  const frequency = hz ? Math.round(hz) + (document.documentElement.lang === 'ru' ? ' Гц' : ' Hz') : '—';
+  const output = $('mic-frequency');
+  if (output.value !== frequency) {
+    const appearing = output.value === '—' && hz;
+    output.value = frequency;
+    if (appearing && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      output.animate([{opacity:.12},{opacity:1}],{duration:240,easing:'ease-out'});
+    }
+  }
+}
+
+function makeAnalyser(context, input, channels = 1, meterInput = false) {
   const splitter = context.createChannelSplitter(channels);
   input.connect(splitter);
   const analysers = Array.from({ length: channels }, (_, channel) => {
@@ -500,12 +598,25 @@ function makeAnalyser(context, input, channels = 1) {
     return analyser;
   });
   const frame = new Float32Array(analysers[0].frequencyBinCount);
+  const waveform = meterInput ? new Float32Array(analysers[0].fftSize) : null;
   const power = new Float64Array(frame.length);
   return () => {
     power.fill(0);
     for (const analyser of analysers) {
       analyser.getFloatFrequencyData(frame);
       for (let i = 0; i < frame.length; i++) power[i] += 10 ** (frame[i] / 10) / channels;
+    }
+    if (waveform) {
+      analysers[0].getFloatTimeDomainData(waveform);
+      let energy = 0;
+      for (const sample of waveform) energy += sample * sample;
+      const db = 10 * Math.log10(energy / waveform.length);
+      const binHz = context.sampleRate / waveform.length;
+      let peak = Math.ceil(20 / binHz);
+      for (let i = peak + 1; i < frame.length && i * binHz <= 20000; i++) {
+        if (frame[i] > frame[peak]) peak = i;
+      }
+      updateMeter(db, db > -80 && frame[peak] > -85 ? peak * binHz : null);
     }
     return bands(power, context.sampleRate);
   };
@@ -525,12 +636,27 @@ function showCapture({ context, begins, micSpectrum, sourceSpectrum, file, instr
       samples++;
       raw.forEach((v,i)=>{noise[i]+=((v||0)-noise[i])/samples;});
     }
-    microphoneTrace=referencePoints(elapsed<filterEnd ? raw : raw.map((v,i)=>v===null?null:Math.max(0,v-noise[i])));
+    if (mode === 'auto') {
+      const clean = samples && elapsed >= noiseEnd
+        ? raw.map((value,i) => subtractNoise(value,noise[i],10))
+        : frequencies.map(() => null);
+      microphoneTrace = referencePoints(clean);
+    } else {
+      microphoneTrace=referencePoints(elapsed<filterEnd ? raw : raw.map((v,i)=>v===null?null:Math.max(0,v-noise[i])));
+    }
     const lines=[{color:referenceColor,points:source},{color:accent,points:microphoneTrace}];
+    if (mode === 'auto') draw($('auto-spectrum'),lines,true);
+    else if (!instrument) {
+      if (elapsed >= contentStart && elapsed <= contentStart + duration) {
+        comparisonFrames[mode] = {source,mic:microphoneTrace};
+      }
+      draw($('comparison-chart'),lines,true);
+    }
     draw($('live-chart'),lines,true);
     if(instrument)drawReference(source);
     progress.value=Math.min(1,Math.max(0,elapsed/(contentStart+duration)));
     $('live-phase').textContent=elapsed<noiseEnd?'Measuring noise floor':elapsed<contentStart?'Synchronizing':elapsed<=contentStart+duration?'Recording · microphone and reference':'Finishing measurement';
+    if (mode === 'sweep') $('measure').textContent = elapsed < noiseEnd ? 'Measuring noise floor' : elapsed < contentStart ? 'Synchronizing' : 'Stop recording · ' + Math.round(progress.value * 100) + '%';
     if(file && elapsed-contentStart>=.8 && elapsed-lastPreview>1.05){
       lastPreview=elapsed;
       const estimate=previewTrack();
@@ -548,40 +674,89 @@ function showCapture({ context, begins, micSpectrum, sourceSpectrum, file, instr
 
 const signed = db => `${db > 0 ? '+' : ''}${db} dB`;
 
+const curveCache = new Map();
+let displayedCurveKey;
+function curveKey() {
+  return 'spectrum.curve.v1.' + (mode === 'instrument' ? mode + '.' + instruments[selectedInstrument].name : mode);
+}
+function savedCurve(key) {
+  if (!curveCache.has(key)) {
+    let saved = null;
+    try {
+      const data = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(data?.response) && data.response.length === frequencies.length &&
+          data.response.every((p,i) => p?.hz === frequencies[i] && (p.db === null || Number.isFinite(p.db))) &&
+          Array.isArray(data.centers) && data.centers.length && data.centers.length <= 32 &&
+          data.centers.every(h => Number.isInteger(h) && h >= 20 && h <= 20000)) saved = data;
+    } catch {}
+    curveCache.set(key,saved);
+  }
+  return curveCache.get(key);
+}
+function measuredCurve() {
+  return preliminaryResponse || (mode === 'sweep' ? current?.response : mode === 'track' ? track?.response : instrumentResponse);
+}
 function renderEQ() {
-  $('baseline').hidden = mode !== 'sweep' || !current;
-  const response = preliminaryResponse || (mode === 'sweep' ? current?.response : mode === 'track' ? track?.response : instrumentResponse);
+  $('result').hidden = $('eq-settings').hidden = mode === 'analyzer' || mode === 'auto';
+  if (mode === 'auto') { drawComparison(); drawAuto(); return; }
+  $('comparison').hidden = mode !== 'sweep' && mode !== 'track';
+  if (mode === 'analyzer') return;
+  drawComparison();
+  const key = curveKey();
+  const saved = savedCurve(key);
+  if (displayedCurveKey !== key && saved) $('bands').value = saved.centers.join(', ');
+  displayedCurveKey = key;
+  const measured = measuredCurve();
+  const response = saved?.response || measured;
+  $('delete-curve').disabled = !saved;
+  $('baseline').hidden = false;
+  $('eq-settings').classList.toggle('saved-eq', Boolean(saved));
+  $('result').classList.toggle('saved-eq', Boolean(saved));
   const raw = $('bands').value.trim();
   const centers = [...new Set(raw.split(/[\s,;]+/).map(Number))].sort((a,b)=>a-b);
   const valid = raw && centers.length <= 32 && centers.every(h=>Number.isInteger(h)&&h>=20&&h<=20000);
-  const gains = valid ? eqSettings(response || [], centers) : [];
-  $('gains').replaceChildren(...gains.map(({hz,gain})=>{
+  $('baseline').disabled = !valid || !(measured || saved);
+  const gains = valid ? eqSettings(measured || [], centers) : [];
+  const savedGains = saved && valid ? eqSettings(saved.response, centers) : [];
+  $('gains').replaceChildren(...gains.map(({hz,gain},i)=>{
     const li=document.createElement('li'), value=document.createElement('strong');
-    li.textContent=hz+' Hz';value.textContent=gain===null?(response?'Low signal':'—'):signed(gain);
-    value.className=gain<0?'cut':gain>0?'boost':'neutral';li.append(value);return li;
+    li.textContent=hz+' Hz';value.textContent=gain===null?(measured?'No data':'—'):signed(gain);
+    value.className=gain<0?'cut':gain>0?'boost':'neutral';li.append(value);
+    const previous = document.createElement('small');
+    previous.className = 'saved-band';
+    if (saved) {
+      previous.textContent = savedGains[i].gain === null ? 'No data' : signed(savedGains[i].gain);
+      previous.title = 'Saved correction';
+    }
+    li.append(previous);
+    return li;
   }));
   $('eq-note').textContent=valid ? (response?'Adjustments rounded to 1 dB.':'Run a measurement to calculate adjustments.') : 'Enter up to 32 whole-number frequencies from 20 to 20,000 Hz.';
   $('legend').textContent=mode.toUpperCase()+' · '+(response?'Recommended gain (dB)':'Awaiting measurement');
   const series=[];
-  if(mode==='sweep' && before && valid) series.push({color:beforeColor,points:eqSettings(before.response,centers).map(v=>({hz:v.hz,db:v.gain}))});
-  if(response) series.push({color:accent,points:gains.map(v=>({hz:v.hz,db:v.gain}))});
+  if (saved && measured && measured !== saved.response && valid) {
+    series.push({color:accent,points:gains.map(v=>({hz:v.hz,db:v.gain}))});
+  }
+  if(response) series.push({color:saved ? savedColor : accent,points:(saved ? savedGains : gains).map(v=>({hz:v.hz,db:v.gain}))});
   draw($('chart'),series);
-  $('quality').textContent=mode==='sweep' && before?'Blue: current · Red: saved baseline':'';
+  $('quality').textContent = saved ? 'Orange: saved curve and frequencies' : '';
+
 }
 function renderCharts(){renderEQ();}
 function renderMeasure(){renderEQ();}
 for(const tab of document.querySelectorAll('[data-tab]')) tab.onclick=()=>{
   if(active)return;
-  stopPreview();mode=tab.dataset.tab;
+  stopSweepPlayback();stopPreview();mode=tab.dataset.tab;micUI();
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b===tab)));
   document.querySelectorAll('[data-mode]').forEach(p=>p.hidden=p.dataset.mode!==mode);
   if(mode==='instrument'){if(referenceTrace)drawReference();else refreshReference();}
   renderEQ();
 };
 async function run(file, instrument = null) {
-  if (active) return;
-  const resumeMonitor = Boolean(monitor);
-  stopMonitor();
+  if (active) { active.abort(); return; }
+  const existingStream = mode === 'sweep' ? monitor?.stream : null;
+  const resumeMonitor = Boolean(monitor && !existingStream);
+  if (!existingStream) stopMonitor();
   stopPreview();
   const offset = instrument ? 0 : $('offset').valueAsNumber;
   if (file && (!Number.isFinite(offset) || offset < 0)) {
@@ -591,9 +766,10 @@ async function run(file, instrument = null) {
   active = new AbortController();
   micUI();
   updateButtons();
-  status.textContent = 'Preparing capture…';
+  if (mode === 'sweep') { status.textContent = ''; $('measure').textContent = 'Preparing capture…'; }
+  else status.textContent = 'Preparing capture…';
   try {
-    const result = await capture(file, offset, active.signal, instrument);
+    const result = await capture(file, offset, active.signal, instrument, [], existingStream);
     if (instrument) {
       instrumentResponse = result.response;
 
@@ -612,6 +788,7 @@ async function run(file, instrument = null) {
       current = result;
       renderMeasure();
     }
+    lastMeasurementMode = mode;
     status.textContent = '';
     renderEQ();
   } catch (error) {
@@ -628,16 +805,142 @@ async function run(file, instrument = null) {
   }
 }
 
-$('measure').onclick = () => run(null);
+// Keep the unfiltered sweep as the reference on every pass, including EQ verification.
+let autoPasses = [];
+const autoColors = ['#a6acff','#78adff','#8cd7ac'];
+function drawAuto() {
+  draw($('auto-chart'),autoPasses.map((pass,i)=>({color:autoColors[i],points:pass.response})));
+}
+function nextFilters(response, bands) {
+  return eqSettings(response,bands.map(b=>b.hz)).map(({gain},i)=>({
+    ...bands[i], gain:Math.max(-6,Math.min(2,bands[i].gain+(gain || 0)))
+  }));
+}
+function summarizeAuto() {
+  const common = frequencies.map((_,i)=>i).filter(i=>autoPasses.every(p=>Number.isFinite(p.response[i].db)));
+  if (common.length < 5) throw Error('Too few comparable frequencies.');
+  const scores = autoPasses.map(p=>Math.sqrt(common.reduce((sum,i)=>sum+p.response[i].db**2,0)/common.length));
+  const best = scores.indexOf(Math.min(...scores));
+  $('auto-scores').replaceChildren(...scores.map((score,i)=>{
+    const row=document.createElement('li');
+    row.style.color=autoColors[i];
+    row.textContent='RMS · '+score.toFixed(2)+' dB'+(i?' · Δ '+(score-scores[0]).toFixed(2)+' dB':'');
+    return row;
+  }));
+  $('auto-best').textContent='Best pass'+' · '+(best+1);
+  $('auto-bands').replaceChildren(...autoPasses[best].filters.map(({hz,gain})=>{
+    const li=document.createElement('li'),value=document.createElement('strong');
+    li.append(hz+' Hz',value);value.textContent=signed(gain);
+    value.className=gain<0?'cut':gain>0?'boost':'neutral';return li;
+  }));
+  drawAuto();
+  return {best,score:scores[best]};
+}
+$('auto-run').onclick=async()=>{
+  if(active){active.abort();return;}
+  const centers=[...new Set($('bands').value.trim().split(/[\s,;]+/).map(Number))].sort((a,b)=>a-b);
+  const phase=$('auto-phase');
+  if(!centers.length || centers.length>32 || !centers.every(h=>Number.isInteger(h)&&h>=20&&h<=20000)){
+    phase.textContent='Enter up to 32 whole-number frequencies from 20 to 20,000 Hz.';return;
+  }
+  let filters=centers.map((hz,i)=>{
+    const ratio=centers.length===1?2:Math.sqrt((centers[i+1]||hz*hz/centers[i-1])/(centers[i-1]||hz*hz/centers[i+1]));
+    return {hz,gain:0,q:Math.min(12,Math.max(.5,Math.sqrt(ratio)/(ratio-1)))};
+  });
+  const resume=Boolean(monitor);
+  stopMonitor();stopPreview();
+  active=new AbortController();micUI();updateButtons();
+  autoPasses=[];drawAuto();
+  for(const id of ['auto-best','auto-bands','auto-scores','status']) $(id).replaceChildren();
+  $('auto-run').textContent='Stop recording';
+  try {
+    for(let pass=0;pass<3;pass++){
+      phase.textContent=['Checking microphone · baseline sweep','Verifying correction','Verifying refined correction'][pass];
+      const {response}=await capture(null,0,active.signal,null,filters);
+      active.signal.throwIfAborted();
+      autoPasses.push({response,filters});
+      const {best,score}=summarizeAuto();
+      const candidate=nextFilters(autoPasses[best].response,autoPasses[best].filters);
+      if(pass>=1 && (score<=1.5 || autoPasses.some(p=>p.filters.every((b,i)=>b.gain===candidate[i].gain))))break;
+      filters=candidate;
+    }
+    phase.textContent='Calibration complete';
+  } catch(error){
+    phase.textContent=active.signal.aborted?'Recording stopped.':error.name==='NotAllowedError'?'Allow microphone access in the site settings.':error.message;
+  } finally {
+    active=null;micUI();updateButtons();$('auto-run').textContent='Start calibration';
+    if(resume && !analyzer.hidden)startMonitor();
+  }
+};
+function stopSweepPlayback(){
+  if(!sweepPlayback)return;
+  const {context,source,frame}=sweepPlayback;
+  sweepPlayback=null;
+  source.onended=null;
+  cancelAnimationFrame(frame);
+  source.stop();
+  context.close();
+  $('measure').textContent=sweepLabel();
+  drawComparison();
+}
+window.addEventListener('pagehide',stopSweepPlayback);
+$('measure').onclick = async () => {
+  if(sweepPlayback)return stopSweepPlayback();
+  if(active || monitor)return run(null);
+  try {
+    const context=new AudioContext();
+    const source=context.createBufferSource();
+    const session={context,source,frame:0};
+    sweepPlayback=session;
+    const rate=context.sampleRate;
+    const samples=sweep(rate,4,20,Math.min(20000,rate*.47),.22);
+    source.buffer=context.createBuffer(1,samples.length,rate);
+    source.buffer.copyToChannel(samples,0);
+    source.connect(context.destination);
+    const read=makeAnalyser(context,source);
+    source.onended=()=>{if(sweepPlayback===session)stopSweepPlayback();};
+    source.start();
+    $('measure').textContent=sweepLabel();
+    await context.resume();
+    let last=-100;
+    function tick(now){
+      if(sweepPlayback!==session)return;
+      if(now-last>=85){
+        draw($('comparison-chart'),[{color:referenceColor,points:referencePoints(read())}],true);
+        last=now;
+      }
+      session.frame=requestAnimationFrame(tick);
+    }
+    tick(performance.now());
+  } catch(error){stopSweepPlayback();status.textContent=error.message;}
+};
+$('delete-curve').onclick = () => {
+  const key = curveKey();
+  try {
+    localStorage.removeItem(key);
+    curveCache.delete(key);
+    renderEQ();
+  } catch { $('quality').textContent = 'Could not delete curve.'; }
+};
 $('baseline').onclick = () => {
-  before = current;
-  renderMeasure();
-  status.textContent = 'Baseline saved in this tab. Adjust the head unit and run another sweep.';
+  const key = curveKey();
+  const response = measuredCurve() || savedCurve(key)?.response;
+  if (!response || $('baseline').disabled) return;
+  const centers = [...new Set($('bands').value.trim().split(/[\s,;]+/).map(Number))].sort((a,b)=>a-b);
+  const snapshot = {response, centers};
+  try {
+    localStorage.setItem(key, JSON.stringify(snapshot));
+    curveCache.set(key, snapshot);
+    renderEQ();
+  } catch {
+    $('quality').textContent = 'Could not save on this device.';
+  }
 };
 $('track').onchange = () => {
   track = null;
   loadDuration();
   $('track-name').textContent = $('track').files[0]?.name || 'Choose audio file';
+  delete comparisonFrames.track;
   $('track-summary').textContent = '';
   renderEQ();
   updateButtons();
@@ -684,7 +987,6 @@ async function loadDuration() {
 }
 $('offset').oninput = updateExcerpt;
 $('compare').onclick = () => run($('track').files[0]);
-$('stop').onclick = () => active?.abort();
 $('bands').oninput = renderEQ;
 window.addEventListener('resize', renderCharts);
 
@@ -696,10 +998,13 @@ const instruments = [
   { name: 'Low voice', type: 'voice', range: [95, 155], feature: 'Fundamental pitch', pitch: 112, beat: .86, decay: 1.2 },
   { name: 'High voice', type: 'voice', range: [210, 330], feature: 'Fundamental pitch', pitch: 247, beat: .86, decay: 1.2 },
   { name: 'Picked guitar', type: 'string', range: [700, 3200], feature: 'Pick and upper harmonics', pitch: 220, beat: .48, decay: 5 },
+  { name: 'Sub bass', type: 'sub', range: [28, 65], feature: 'Lowest bass notes', pitch: 32.7, beat: .9, decay: 1.5 },
+  { name: 'Claves', type: 'claves', range: [1600, 3600], feature: 'Percussive attack', pitch: 2050, beat: .44, decay: 32 },
   { name: 'Closed hi-hat', type: 'hat', range: [5500, 15000], feature: 'Metallic sizzle', pitch: 6200, beat: .30, decay: 25 }
 ];
 let preview, referenceTrace, instrumentResponse;
 const picker = $('instrument');
+const calibrationByInstrument = new Map();
 let selectedInstrument = 0;
 instruments.forEach((item, i) => {
   const button = document.createElement('button');
@@ -737,7 +1042,9 @@ function referenceSamples(item, rate) {
     lowNoise += lowpass * (noise - lowNoise);
     const body = Math.sin(2 * Math.PI * (item.pitch * t + 1.75 * (1 - Math.exp(-36 * t))));
     let value;
-    if (item.type === 'kick') value = body + .22 * lowNoise * Math.exp(-85 * t);
+    if (item.type === 'sub') value = Math.sin(2*Math.PI*t*item.pitch*notes[beat%4]);
+    else if (item.type === 'claves') value = Math.sin(2*Math.PI*t*item.pitch) + .45*Math.sin(2*Math.PI*t*item.pitch*1.47);
+    else if (item.type === 'kick') value = body + .22 * lowNoise * Math.exp(-85 * t);
     else if (item.type === 'drum') value = body + (item.pitch > 150 ? 1.4 : .25) * lowNoise + .28 * Math.sin(2 * Math.PI * item.pitch * 1.59 * t);
     else if (item.type === 'hat') value = (noise - previousNoise) * .8 + .15 * Math.sin(2 * Math.PI * item.pitch * t);
     else {
@@ -773,7 +1080,7 @@ function drawReference(points = referenceTrace) {
 function refreshReference() {
   const item = instruments[selectedInstrument];
   $('instrument-range').textContent = item.feature + ' · ' + item.range.join('–') + ' Hz';
-  $('instrument-caption').textContent = 'Reference · enable microphone for live overlay';
+  $('instrument-caption').textContent = monitor ? 'Reference (violet) · microphone (blue)' : 'Reference';
   const samples = referenceSamples(item, 44100);
   referenceTrace = referencePoints(welch([samples.subarray(0, Math.round(44100 * item.beat * 2))], 44100), 4 / 4096 ** 2);
   drawReference();
@@ -786,15 +1093,19 @@ function stopPreview() {
   cancelAnimationFrame(frame);
   source.stop();
   context.close();
-  $('instrument-play').textContent = 'Play reference';
+  $('instrument-play').textContent = 'Play';
   $('instrument-play').setAttribute('aria-pressed', 'false');
-  $('instrument-caption').textContent = 'Reference · enable microphone for live overlay';
+  $('instrument-caption').textContent = monitor ? 'Reference (violet) · microphone (blue)' : 'Reference';
   drawReference();
 }
 
 $('instrument-play').onclick = async () => {
+  if (active) return active.abort();
   if (preview) return stopPreview();
-  if (active) return;
+  return startInstrumentLoop();
+};
+
+async function startInstrumentLoop() {
   const context = new AudioContext();
   const source = context.createBufferSource();
   const session = { context, source, frame: 0 };
@@ -813,47 +1124,87 @@ $('instrument-play').onclick = async () => {
     return;
   }
   if (preview !== session) return;
-  $('instrument-caption').textContent = 'Reference (violet) · microphone (blue)';
+  $('instrument-caption').textContent = monitor ? 'Reference (violet) · microphone (blue)' : 'Reference';
+  let calibration = calibrationByInstrument.get(selectedInstrument);
+  if (!calibration) {
+    calibration = { frames: [], elapsed: 0, response: null };
+    calibrationByInstrument.set(selectedInstrument, calibration);
+  }
+  let previousSample, nextUpdate = 0;
   let last = -100;
   function frame(now) {
     if (preview !== session) return;
-    if (now - last >= 65) { drawReference(referencePoints(read())); last = now; }
+    if (now - last >= 65) {
+      const powers = read();
+      drawReference(referencePoints(powers));
+      if (monitor && microphoneTrace) {
+        // Count only time with both inputs present; pauses preserve the calibration.
+        const duration = previousSample === undefined ? 65 : Math.min(now - previousSample, 200);
+        previousSample = now;
+        calibration.elapsed += duration;
+        calibration.frames.push({end:calibration.elapsed, duration, reference:powers,
+          mic:microphoneTrace.map(point => point.db === null ? 0 : 10 ** (point.db / 10))});
+        const cutoff = calibration.elapsed - 12000;
+        while (calibration.frames[0].end <= cutoff) calibration.frames.shift();
+        if (now >= nextUpdate) {
+          nextUpdate = now + 500;
+          const reference = frequencies.map(() => 0), mic = frequencies.map(() => 0);
+          for (const frame of calibration.frames) {
+            const weight = Math.min(frame.duration, frame.end - cutoff);
+            for (let i = 0; i < frequencies.length; i++) {
+              reference[i] += (frame.reference[i] || 0) * weight;
+              mic[i] += frame.mic[i] * weight;
+            }
+          }
+          const floor = Math.max(...reference) * .0001;
+          const usable = i => reference[i] > floor && mic[i] > Math.min(calibration.elapsed,12000) * 1e-9;
+          const range = instruments[selectedInstrument].range;
+          if (frequencies.filter((hz,i)=>hz >= range[0] && hz <= range[1] && usable(i)).length >= 2) {
+            calibration.response = relativeResponse(reference, mic, usable, 2, range);
+            instrumentResponse = calibration.response;
+            renderEQ();
+          }
+        }
+      } else previousSample = undefined;
+      last = now;
+    }
     session.frame = requestAnimationFrame(frame);
   }
   frame(performance.now());
-};
+}
 
 function changeInstrument() {
+  const playing = Boolean(preview);
   stopPreview();
-  instrumentResponse = null;
+  instrumentResponse = calibrationByInstrument.get(selectedInstrument)?.response || null;
   renderEQ();
   refreshReference();
-};
-$('instrument-measure').onclick = () => {
-  const item = instruments[selectedInstrument];
-  run(null, item);
-};
+  if (playing) startInstrumentLoop();
+}
 window.addEventListener('pagehide', stopPreview);
 window.addEventListener('resize', () => { if (!preview) drawReference(); });
 
 const analyzer = $('spectrum');
 const erp = $('workspace');
-const projectLinks = document.querySelectorAll(".project-links a");
+const projectLinks = document.querySelectorAll(".project-links > a");
 
 function selectProject() {
-  const audio = location.hash === '#spectrum' || location.hash === '#spectrum-profile';
-  const changed = analyzer.hidden === audio;
+  const audio = !location.hash || location.hash === '#spectrum' || location.hash === '#spectrum-profile';
+  const changed = analyzer.dataset.initialized !== 'true' || analyzer.hidden === audio;
+  analyzer.dataset.initialized = 'true';
   analyzer.hidden = !audio;
   erp.hidden = audio;
+  $('mic-panel').hidden = !audio;
+  micUI();
   document.querySelector('.top > a').href = audio ? '#spectrum-profile' : '#profile';
   for (const link of projectLinks) {
     if ((link.hash === '#spectrum') === audio) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  if (!audio) { stopPreview(); stopMonitor(); active?.abort(); }
+  if (!audio) { stopSweepPlayback();stopPreview(); stopMonitor(); active?.abort(); }
   if (changed) {
     positionShiftOverview();
-    document.title = audio ? 'Spectrum analyzer — Artem Borisenko' : 'Artem Borisenko — Manufacturing ERP';
+    document.title = audio ? "Car audio spectrum analyzer and equalizer calibration" : 'Artem Borisenko — Manufacturing ERP';
     if (audio) { renderEQ(); draw($('live-chart'),[],true); if(mode==='instrument') refreshReference(); }
     window.scrollTo(0, 0);
   }

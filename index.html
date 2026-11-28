@@ -3,36 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="manifest" href="app.webmanifest">
+<link rel="manifest" href="app.webmanifest?v=e2c4a95ce78d234b">
 <meta name="theme-color" content="#101720">
-<meta name="apple-mobile-web-app-title" content="ERP Control">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
-<title>Artem Borisenko — Manufacturing ERP</title>
+<meta name="apple-mobile-web-app-title" content="Car Audio EQ">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=a12fd0c30b1077ae">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=fccc07772e83da1f">
+<title>Car audio spectrum analyzer and equalizer calibration</title>
+<meta name="description" content="Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.">
+<link rel="canonical" href="https://bapydev.github.io/">
+<link rel="alternate" hreflang="en" href="https://bapydev.github.io/">
+<link rel="alternate" hreflang="ru" href="https://bapydev.github.io/ru.html">
+<link rel="alternate" hreflang="x-default" href="https://bapydev.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Car audio spectrum analyzer and equalizer calibration">
+<meta property="og:description" content="Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.">
+<meta property="og:url" content="https://bapydev.github.io/">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Car audio spectrum analyzer and equalizer calibration","description":"Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.","url":"https://bapydev.github.io/","inLanguage":"en","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css">
-<script src="app.js" defer></script>
-<script src="production.js" defer></script>
-<script src="spectrum/capture.js" defer></script>
-<script src="spectrum/analyzer.js" defer></script>
-</head>
+<link rel="stylesheet" href="style.css?v=e684c388bd59f0ff">
+<script src="app.js?v=fb049bbc915a9b1f" defer></script>
+<script src="production.js?v=14aae60a07f656e9" defer></script>
+<script src="spectrum/capture.js?v=70440663d853a1ee" defer></script>
+<script src="spectrum/analyzer.js?v=77fd3171608fddb8" defer></script>
+<script src="locale.js?v=7ce7ffa9d287b8db" defer></script></head>
 <body>
 <div class="scene" aria-hidden="true"><div class="scene-image"><div class="lamp-cutout" aria-hidden="true"></div><canvas id="clock-face" width="260" height="136"></canvas></div></div>
-<header class="bar"><div class="frame top"><a href="#profile">ARTEM BORISENKO</a><span class="connection" data-phase="request"><i class="connection-led" aria-hidden="true"></i><span class="connection-line"><button type="button" id="client-ip" aria-label="Copy guest IP address" hidden></button><span id="access-state">requesting client IP...</span></span><span class="ip-feedback" role="status"></span></span><nav class="project-links" aria-label="Projects"><a href="#workspace">ERP DEMO</a><a href="#spectrum">SPECTRUM ANALYZER</a></nav></div></header>
+<header class="bar"><div class="frame top"><a href="#profile" aria-controls="profile-card" aria-expanded="false">ARTEM BORISENKO</a><nav class="project-links" aria-label="Projects"><a href="#spectrum">SPECTRUM ANALYZER</a><a href="#workspace">ERP DEMO</a><span data-languages><a href="ru.html" data-lang="ru" lang="ru" aria-label="Русский">RU</a><span aria-hidden="true">|</span><a href="index.html" data-lang="en" lang="en" aria-label="English">EN</a></span></nav></div></header>
 <main class="frame layout">
 <aside id="profile" class="profile">
 <div class="profile-anchor">
 <div class="profile-summary">
-<img src="portrait.jpg" alt="Artem Borisenko" width="84" height="84">
-<h1>Artem Borisenko</h1>
+<img src="portrait.jpg?v=62ad5da70f65115d" alt="Artem Borisenko" width="84" height="84">
+<h2>Artem Borisenko</h2>
 <p><span id="age">31</span> years old</p>
 <p><span data-tenure>Five</span> years engineering ERP for factories</p>
 <button class="profile-trigger" type="button" aria-controls="profile-card" aria-expanded="false" aria-label="Expand profile"><span class="expand-label">expand</span> <span aria-hidden="true">↗</span></button>
 </div>
-<section id="profile-card" aria-labelledby="card-name" hidden>
+<section id="profile-card" role="dialog" aria-modal="true" aria-labelledby="card-name" hidden>
 <button class="card-close" type="button" aria-label="Minimize profile"><span aria-hidden="true">↙</span> <span class="close-label">minimize</span></button>
-<div class="card-bio">
-<div class="card-portrait"><img src="portrait.jpg" alt="Artem in the mountains">
+<div class="card-bio"><svg class="portrait-callout" aria-hidden="true" focusable="false"><line/><circle r="3"/></svg>
+<div class="card-portrait"><img src="portrait.jpg?v=62ad5da70f65115d" alt="Artem in the mountains">
 </div>
 <div><h2 id="card-name">Artem Borisenko</h2>
 <p class="card-age"><span id="expanded-age"></span> years old</p>
@@ -46,10 +57,10 @@
 </address><span class="sr-only" role="status" id="copy-result"></span>
 </section>
 </div>
-<div id="shift-sidebar" hidden></div>
+<section id="mic-panel" hidden><button type="button" id="monitor" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-4 0h8"/><path class="mic-slash" d="M3 3l18 18"/></svg><strong>Microphone</strong><span id="mic-state">Off</span></button><div class="mic-reading"><span>Input level</span><output id="mic-level" tabindex="0" title="0 dBFS is full scale. Lower input levels have negative values.">—</output></div><meter id="mic-meter" min="-90" max="0" value="-90" aria-label="Input level"></meter><div class="mic-reading"><span>Dominant frequency</span><output id="mic-frequency">—</output></div><div class="audio-actions"><button id="noise-cut" disabled>Filter noise</button><span id="noise-state"></span></div></section><div id="shift-sidebar" hidden></div>
 </aside>
-<section id="workspace" class="workspace" aria-labelledby="workspace-title">
-<header class="section-head"><div><p class="label">INTERACTIVE ERP DEMO</p><h2 id="workspace-title">Production control</h2></div><span class="badge">SIMULATED DATA</span></header>
+<section id="workspace" class="workspace" aria-labelledby="workspace-title" hidden>
+<header class="section-head"><div><div class="erp-heading-meta"><p class="label">INTERACTIVE ERP DEMO</p><span class="connection" data-phase="request"><i class="connection-led" aria-hidden="true"></i><span class="connection-line"><button type="button" id="client-ip" aria-label="Copy guest IP address" hidden></button><span id="access-state">requesting client IP...</span></span><span class="ip-feedback" role="status"></span></span></div><h2 id="workspace-title">Production control</h2></div><span class="badge">SIMULATED DATA</span></header>
 <div class="console">
 <nav class="views" aria-label="Workspace sections"><a href="#overview">Dashboard</a><a href="#line">Production</a><a href="#orders">Orders</a></nav>
 
@@ -70,29 +81,27 @@
 </section>
 </div>
 </section>
-<section id="spectrum" class="workspace analyzer" aria-labelledby="spectrum-title" hidden>
-<header class="section-head"><div><p class="label">CAR AUDIO</p><h2 id="spectrum-title">Spectrum analyzer</h2></div></header>
-<div class="console analyzer-console">
-<section class="panel input-panel"><div class="mic-row"><button type="button" id="monitor" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-4 0h8"/><path class="mic-slash" d="M3 3l18 18"/></svg><strong>Microphone</strong><span id="mic-state">Off</span></button><canvas id="live-chart" role="img" aria-label="Live microphone spectrum in dBFS"></canvas></div><div class="audio-actions"><button id="noise-cut" disabled>Filter noise</button><span id="noise-state"></span></div><section id="live"><p id="live-phase">Input spectrum · dBFS</p>
-<progress id="live-progress" value="0" max="1" aria-label="Recording progress"></progress><p class="legend"><span style="--trace:#78adff">Microphone</span><span style="--trace:#a6acff">Reference</span></p>
+<section id="spectrum" class="workspace analyzer" aria-labelledby="spectrum-title">
+<header class="section-head"><div><p class="label">CAR AUDIO</p><h1 id="spectrum-title">Car audio spectrum analyzer</h1><p class="audio-intro">Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.</p></div></header>
+<div class="console analyzer-console"><nav id="audio-modes" aria-label="Measurement mode"><button data-tab="auto" aria-pressed="true">Auto</button><button data-tab="analyzer" aria-pressed="false">Analyzer</button><button data-tab="sweep" aria-pressed="false">Sweep</button><button data-tab="instrument" aria-pressed="false">Instrument</button><button data-tab="track" aria-pressed="false">Track</button></nav>
+<section class="panel input-panel" id="live-display" hidden><div class="mic-row"><canvas id="live-chart" role="img" aria-label="Live microphone spectrum in dBFS"></canvas></div><section id="live"><p id="live-phase">Input spectrum · dBFS</p>
+<progress id="live-progress" value="0" max="1" aria-label="Recording progress"></progress><p class="legend"><span style="--trace:#78adff">Microphone</span></p>
 
 </section>
 </section>
-<section class="panel"><nav id="audio-modes" aria-label="Measurement mode"><button data-tab="sweep" aria-pressed="true">Sweep</button><button data-tab="instrument" aria-pressed="false">Instrument</button><button data-tab="track" aria-pressed="false">Track</button></nav><section id="sweep-mode" data-mode="sweep"><h3>Cabin measurement</h3>
-<p>Connect your phone to the head unit, set a moderate volume and hold the microphone at the driver’s ear level. Start with a flat EQ and keep the cabin quiet while the noise floor is measured.</p>
-<div class="audio-actions"><button id="measure" type="button">Run sweep · 20 Hz–20 kHz</button></div></section>
+<div class="mode-tools"><section class="panel" data-mode="auto"><button id="auto-run">Start calibration</button><div class="auto-monitor"><p class="legend"><span style="--trace:#78adff">Microphone</span> <span style="--trace:#a6acff">Reference</span> · dBFS</p><canvas id="auto-spectrum" role="img" aria-label="Microphone and reference"></canvas></div><p id="auto-phase" role="status"></p><ol id="auto-scores"></ol><p>Frequency response · dB</p><canvas id="auto-chart" aria-label="Frequency response" role="img"></canvas><p id="auto-best"></p><ul class="eq-gains" id="auto-bands"></ul></section><section class="panel" id="sweep-mode" data-mode="sweep" hidden><div class="audio-actions"><button id="measure" type="button">Play without microphone</button><button type="button" class="mic-connect" data-for="sweep">Enable microphone</button></div></section>
 <section class="panel instrument-panel" id="instrument-lab" data-mode="instrument" hidden><h3>Instrument spectrum</h3>
-<p>Choose a synthesized reference. Listen to its spectrum, or measure it through your speakers for EQ adjustments.</p>
+
 <div class="instrument-layout"><div><div id="instrument" role="group" aria-label="Reference sounds"></div>
-<p id="instrument-range"></p><div class="audio-actions"><button id="instrument-play" type="button">Play reference</button><button id="instrument-measure" type="button" class="audio-secondary">Measure in cabin</button></div></div>
-<div><p id="instrument-caption"></p><canvas id="instrument-chart" role="img" aria-label="Instrument spectrum with its focus range highlighted"></canvas></div></div>
-</section><section id="track-mode" data-mode="track" hidden><h3>Track comparison</h3><div class="audio-fields"><div><label for="track">Reference track · MP3 or WAV</label><div class="audio-control track-control"><span class="track-symbol" aria-hidden="true">♪</span><span id="track-name">Choose audio file</span><span aria-hidden="true">↗</span><input id="track" type="file" accept="audio/*,.mp3,.wav"></div></div>
+<p id="instrument-range"></p><div class="audio-actions"><button id="instrument-play" type="button">Play</button></div></div>
+<div><div class="mic-prompt"><span id="instrument-caption"></span><button type="button" class="mic-connect">Enable microphone</button></div><canvas id="instrument-chart" role="img" aria-label="Instrument spectrum with its focus range highlighted"></canvas></div></div>
+</section><section class="panel" id="track-mode" data-mode="track" hidden><h3>Track comparison</h3><div class="audio-fields"><div><label for="track">Reference track · MP3 or WAV</label><div class="audio-control track-control"><span class="track-symbol" aria-hidden="true">♪</span><span id="track-name">Choose audio file</span><span aria-hidden="true">↗</span><input id="track" type="file" accept="audio/*,.mp3,.wav"></div></div>
 <div><label for="offset">Track excerpt · <output id="excerpt">Choose a track</output></label><input id="offset" type="range" min="0" max="0" step="0.1" value="0" disabled></div></div>
-<button id="compare" disabled>Record and compare up to 12 seconds</button><p id="track-summary"></p></section>
-</section>
-<div id="activity"><p id="status" role="status"></p><button id="stop" class="audio-secondary" hidden>Stop recording</button></div><section class="panel" id="result"><h3>EQ correction curve</h3><p id="legend"></p><canvas id="chart" role="img" aria-label="Recommended gain by frequency in decibels"></canvas><p id="quality"></p><button id="baseline" class="audio-secondary" hidden>Save baseline</button>
-</section><section class="panel"><h3>Equalizer adjustments</h3><label for="bands">Head unit band centers (Hz)</label><div class="audio-control band-control"><span aria-hidden="true">Hz</span><textarea id="bands" rows="2" spellcheck="false">32, 64, 125, 160, 250, 315, 500, 630, 800, 1000, 1250, 1600, 2500, 3150, 5000, 6300, 8000, 10000, 12500, 16000</textarea></div><p id="eq-note"></p><ul id="gains" class="eq-gains" aria-label="Gain adjustments by band"></ul></section></div>
-<footer>Audio is processed on this device.</footer></section>
+<button id="compare" disabled>Start analysis</button><p id="track-summary"></p></section>
+</div>
+<p id="status" role="status"></p><section class="panel" id="result" hidden><div id="comparison" hidden><div class="mic-prompt"><h3>Microphone and reference</h3><button type="button" class="mic-connect" data-for="sweep">Enable microphone</button></div><p class="legend"><span style="--trace:#78adff">Microphone</span> <span style="--trace:#a6acff">Reference</span></p><canvas id="comparison-chart" role="img" aria-label="Microphone and reference"></canvas></div><h3>EQ correction curve</h3><div class="mic-prompt"><span id="legend"></span><button type="button" class="mic-connect" data-for="sweep instrument">Enable microphone</button></div><canvas id="chart" role="img" aria-label="Recommended gain by frequency in decibels"></canvas><p id="quality"></p><div class="curve-actions"><button id="baseline" class="audio-secondary" hidden>Save curve</button><button id="delete-curve" class="audio-secondary" disabled>Delete curve</button></div>
+</section><section class="panel" id="eq-settings" hidden><h3>Equalizer adjustments</h3><label for="bands">Head unit band centers (Hz)</label><div class="audio-control band-control"><span aria-hidden="true">Hz</span><textarea id="bands" rows="2" spellcheck="false">32, 64, 125, 160, 250, 315, 500, 630, 800, 1000, 1250, 1600, 2500, 3150, 5000, 6300, 8000, 10000, 12500, 16000</textarea></div><p id="eq-note"></p><ul id="gains" class="eq-gains" aria-label="Gain adjustments by band"></ul></section></div>
+<footer><button type="button" class="mic-connect">Enable microphone</button> <span>Audio is processed on this device.</span></footer></section>
 </main>
 <div id="dashboard-tip" role="tooltip" hidden></div>
 </body>

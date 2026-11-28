@@ -1,4 +1,11 @@
 "use strict";
+document.addEventListener("pointerdown", () => {
+  document.documentElement.dataset.pointerFocus = "";
+}, true);
+document.addEventListener("keydown", event => {
+  if (!event.altKey && !event.ctrlKey && !event.metaKey)
+    delete document.documentElement.dataset.pointerFocus;
+}, true);
 
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -14,7 +21,7 @@ function revealTerminalText(element, delay = 0) {
 const shiftTitle = document.querySelector(".shift-title");
 function scrambleShiftTitle() {
   if (motionPreference.matches) return;
-  const title = shiftTitle.textContent;
+  const title = "SHIFT OVERVIEW";
   const glyphs = "#%*+/<>=";
   const start = performance.now();
   function frame() {
@@ -189,9 +196,37 @@ if (display) {
 }
 
 const profileAnchor = document.querySelector(".profile-anchor");
+const headerProfile = document.querySelector(".top > a");
+let profileOpener;
 const profileTrigger = document.querySelector(".profile-trigger");
 const profileCard = document.querySelector("#profile-card");
 const profileClose = document.querySelector(".card-close");
+const bio = profileCard.querySelector('.card-bio');
+const portrait = bio.querySelector('.card-portrait');
+const nameHeading = bio.querySelector('#card-name');
+const callout = bio.querySelector('.portrait-callout');
+function positionPortraitCallout() {
+  if (profileCard.hidden) return;
+  const bounds = bio.getBoundingClientRect();
+  const photo = portrait.getBoundingClientRect();
+  const text = document.createRange();
+  text.selectNodeContents(nameHeading);
+  const name = text.getClientRects()[0];
+  if (!name) return;
+  const stacked = name.top >= photo.bottom;
+  const x = photo.left - bounds.left + photo.width * .63;
+  const y = photo.top - bounds.top + photo.height * .67;
+  const line = callout.querySelector('line');
+  line.setAttribute('x1', x);
+  line.setAttribute('y1', y);
+  line.setAttribute('x2', name.left - bounds.left + 5);
+  line.setAttribute('y2', (stacked ? name.top - 3 : name.bottom + 3) - bounds.top);
+  const origin = callout.querySelector('circle');
+  origin.setAttribute('cx', x);
+  origin.setAttribute('cy', y);
+}
+const calloutObserver = new ResizeObserver(positionPortraitCallout);
+for (const element of [bio, portrait, nameHeading]) calloutObserver.observe(element);
 const tenureNumber = profileCard.querySelector(".tenure-number");
 function yearOfERPWork(date) {
   return Math.max(0, date.getFullYear() - 2022 + Number(date.getMonth() >= 6));
@@ -205,16 +240,33 @@ tenureNumber.textContent = tenureWord;
 
 let tenureTimer;
 
+const profileBackground = [];
+function isolateProfile(open) {
+  if (!open) {
+    for (const element of profileBackground.splice(0)) element.inert = false;
+    return;
+  }
+  for (let node = profileCard; node !== document.body; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) {
+      if (sibling !== node && !sibling.inert && sibling instanceof HTMLElement) {
+        sibling.inert = true;
+        profileBackground.push(sibling);
+      }
+    }
+  }
+}
 function setProfileOpen(open) {
   if (profileCard.hidden === !open) return;
   profileCard.hidden = !open;
+  isolateProfile(open);
+  if (open) positionPortraitCallout();
   document.body.classList.toggle("profile-open", open);
   clearTimeout(tenureTimer);
   tenureNumber.textContent = tenureWord;
   if (open) {
     function toggleTenure() {
       if (motionPreference.matches) { tenureNumber.textContent = tenureWord; return; }
-      tenureNumber.textContent = tenureNumber.textContent === tenureWord ? String(tenure) : tenureWord;
+      tenureNumber.textContent = tenureNumber.textContent === String(tenure) ? tenureWord : String(tenure);
       tenureNumber.animate([
         { transform: "translateX(-1px)", textShadow: "2px 0 #5090cb" },
         { transform: "translateX(1px)", textShadow: "-2px 0 #c94456" },
@@ -225,25 +277,45 @@ function setProfileOpen(open) {
     tenureTimer = setTimeout(toggleTenure, 3000);
   }
   profileTrigger.setAttribute("aria-expanded", String(open));
+  headerProfile.setAttribute("aria-expanded", String(open));
 }
 
-profileTrigger.addEventListener("click", () => {
+function toggleProfile(event) {
+  event.preventDefault();
+  profileOpener = event.currentTarget;
+  if (!profileCard.hidden) { closeProfile(); return; }
+  if (profileOpener === headerProfile) {
+    window.scrollTo({top:0,behavior:"instant"});
+    if (profileAnchor.hidden) { pastOverview = false; positionShiftOverview(); }
+  }
   setProfileOpen(true);
   profileClose.focus({ preventScroll: true });
-});
+}
+profileTrigger.addEventListener("click", toggleProfile);
+headerProfile.addEventListener("click", toggleProfile);
 function closeProfile() {
   setProfileOpen(false);
-  profileTrigger.focus({ preventScroll: true });
+  (profileOpener || profileTrigger).focus({ preventScroll: true });
 }
 profileClose.addEventListener("click", closeProfile);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !profileCard.hidden) closeProfile();
 });
-document.addEventListener("pointerdown", (event) => {
-  if (!profileAnchor.contains(event.target)) setProfileOpen(false);
-});
-profileAnchor.addEventListener("focusout", (event) => {
-  if (!profileAnchor.contains(event.relatedTarget)) setProfileOpen(false);
+document.addEventListener("click", event => {
+  if (profileCard.hidden || profileCard.contains(event.target)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  closeProfile();
+}, true);
+document.addEventListener("keydown", event => {
+  if (profileCard.hidden || event.key !== "Tab") return;
+  const controls = profileCard.querySelectorAll("button:not(:disabled), a[href]");
+  const first = controls[0], last = controls[controls.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault(); last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault(); first.focus();
+  }
 });
 
 for (const button of document.querySelectorAll(".copy-contact")) {
@@ -303,6 +375,6 @@ window.addEventListener("scroll", hideDashboardTip, true);
 
 if (window.isSecureContext && /^https?:$/.test(location.protocol) && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(error => console.warn("Offline setup failed", error));
+    navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(error => console.warn("Offline setup failed", error));
   });
 }

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="app.webmanifest?v=e2c4a95ce78d234b">
+<meta name="theme-color" content="#101720">
+<meta name="apple-mobile-web-app-title" content="Car Audio EQ">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=a12fd0c30b1077ae">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=fccc07772e83da1f">
+<title>Анализатор спектра и настройка эквалайзера в машине</title>
+<meta name="description" content="Настройте звук в машине с помощью микрофона и свипа от 20 Гц до 20 кГц. Сравните частотную характеристику до и после коррекции и перенесите поправки в эквалайзер магнитолы.">
+<link rel="canonical" href="https://bapydev.github.io/ru.html">
+<link rel="alternate" hreflang="en" href="https://bapydev.github.io/">
+<link rel="alternate" hreflang="ru" href="https://bapydev.github.io/ru.html">
+<link rel="alternate" hreflang="x-default" href="https://bapydev.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Анализатор спектра и настройка эквалайзера в машине">
+<meta property="og:description" content="Настройте звук в машине с помощью микрофона и свипа от 20 Гц до 20 кГц. Сравните частотную характеристику до и после коррекции и перенесите поправки в эквалайзер магнитолы.">
+<meta property="og:url" content="https://bapydev.github.io/ru.html">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Анализатор спектра и настройка эквалайзера в машине","description":"Настройте звук в машине с помощью микрофона и свипа от 20 Гц до 20 кГц. Сравните частотную характеристику до и после коррекции и перенесите поправки в эквалайзер магнитолы.","url":"https://bapydev.github.io/ru.html","inLanguage":"ru","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css?v=e684c388bd59f0ff">
+<script src="app.js?v=fb049bbc915a9b1f" defer></script>
+<script src="production.js?v=14aae60a07f656e9" defer></script>
+<script src="spectrum/capture.js?v=70440663d853a1ee" defer></script>
+<script src="spectrum/analyzer.js?v=77fd3171608fddb8" defer></script>
+<script src="locale.js?v=7ce7ffa9d287b8db" defer></script></head>
+<body>
+<div class="scene" aria-hidden="true"><div class="scene-image"><div class="lamp-cutout" aria-hidden="true"></div><canvas id="clock-face" width="260" height="136"></canvas></div></div>
+<header class="bar"><div class="frame top"><a href="#profile" aria-controls="profile-card" aria-expanded="false">АРТЁМ БОРИСЕНКО</a><nav class="project-links" aria-label="Projects"><a href="#spectrum">АНАЛИЗАТОР СПЕКТРА</a><a href="#workspace">ДЕМО ERP</a><span data-languages><a href="ru.html" data-lang="ru" lang="ru" aria-label="Русский">RU</a><span aria-hidden="true">|</span><a href="index.html" data-lang="en" lang="en" aria-label="English">EN</a></span></nav></div></header>
+<main class="frame layout">
+<aside id="profile" class="profile">
+<div class="profile-anchor">
+<div class="profile-summary">
+<img src="portrait.jpg?v=62ad5da70f65115d" alt="Artem Borisenko" width="84" height="84">
+<h2>Артём Борисенко</h2>
+<p><span id="age">31</span> years old</p>
+<p><span data-tenure>Five</span> years engineering ERP for factories</p>
+<button class="profile-trigger" type="button" aria-controls="profile-card" aria-expanded="false" aria-label="Expand profile"><span class="expand-label">развернуть</span> <span aria-hidden="true">↗</span></button>
+</div>
+<section id="profile-card" role="dialog" aria-modal="true" aria-labelledby="card-name" hidden>
+<button class="card-close" type="button" aria-label="Minimize profile"><span aria-hidden="true">↙</span> <span class="close-label">свернуть</span></button>
+<div class="card-bio"><svg class="portrait-callout" aria-hidden="true" focusable="false"><line/><circle r="3"/></svg>
+<div class="card-portrait"><img src="portrait.jpg?v=62ad5da70f65115d" alt="Artem in the mountains">
+</div>
+<div><h2 id="card-name">Артём Борисенко</h2>
+<p class="card-age"><span id="expanded-age"></span> years old</p>
+<p><span class="sr-only" data-tenure>Five</span><span class="tenure-number" aria-hidden="true">Five</span> <span class="bio-copy">years engineering ERP for factories</span></p></div>
+</div>
+<address class="card-contacts">
+<a href="https://www.google.com/maps/@59.9567555,30.0401989,10.56z">Санкт-Петербург, Россия</a>
+<span class="contact-item"><button type="button" class="copy-contact" data-value="ba.pydev@gmail.com" aria-label="Copy email address" title="Copy email address"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4V1.5h9v10H12"/><rect x="2" y="5" width="8.5" height="9"/></svg></button><a href="mailto:ba.pydev@gmail.com">ba.pydev@gmail.com</a></span>
+<a href="tel:+79313518884">Телефон</a>
+<span class="contact-item"><button type="button" class="copy-contact" data-value="@bapydev" aria-label="Copy Telegram username" title="Copy Telegram username"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4V1.5h9v10H12"/><rect x="2" y="5" width="8.5" height="9"/></svg></button><a href="https://t.me/bapydev">Telegram · @bapydev</a></span>
+</address><span class="sr-only" role="status" id="copy-result"></span>
+</section>
+</div>
+<section id="mic-panel" hidden><button type="button" id="monitor" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-4 0h8"/><path class="mic-slash" d="M3 3l18 18"/></svg><strong>Микрофон</strong><span id="mic-state">Выключен</span></button><div class="mic-reading"><span>Уровень сигнала</span><output id="mic-level" tabindex="0" title="0 dBFS is full scale. Lower input levels have negative values.">—</output></div><meter id="mic-meter" min="-90" max="0" value="-90" aria-label="Input level"></meter><div class="mic-reading"><span>Доминирующая частота</span><output id="mic-frequency">—</output></div><div class="audio-actions"><button id="noise-cut" disabled>Отфильтровать шум</button><span id="noise-state"></span></div></section><div id="shift-sidebar" hidden></div>
+</aside>
+<section id="workspace" class="workspace" aria-labelledby="workspace-title" hidden>
+<header class="section-head"><div><div class="erp-heading-meta"><p class="label">ИНТЕРАКТИВНАЯ ДЕМО ERP</p><span class="connection" data-phase="request"><i class="connection-led" aria-hidden="true"></i><span class="connection-line"><button type="button" id="client-ip" aria-label="Copy guest IP address" hidden></button><span id="access-state">запрос IP гостя…</span></span><span class="ip-feedback" role="status"></span></span></div><h2 id="workspace-title">Управление производством</h2></div><span class="badge">ДЕМО-ДАННЫЕ</span></header>
+<div class="console">
+<nav class="views" aria-label="Workspace sections"><a href="#overview">Сводка</a><a href="#line">Производство</a><a href="#orders">Заказы</a></nav>
+
+<div id="shift-sentinel"></div>
+<div class="dashboard" id="overview">
+<section class="metrics" data-section="overview" aria-label="Shift overview">
+<div class="metric" data-tip="shift" tabindex="0"><h3 aria-label="SHIFT OVERVIEW"><span aria-hidden="true" class="shift-title">СВОДКА СМЕНЫ</span></h3><div class="number"><b id="percent">87</b><span>%</span></div><div class="plan-track"><span class="plan-target">План 92%</span><progress value="216" max="248" aria-label="Shift plan completion"></progress></div><p><span id="output-count">216</span> из <span id="shift-total">248</span> операций выполнено</p></div>
+<div class="secondary"><div class="metric"><h3><a href="#orders">АКТИВНЫЕ ЗАКАЗЫ</a></h3><div class="small-number" id="active-orders">01</div></div><div class="metric exception"><h3><a id="exceptions-link" href="#assembly-exception">ИНЦИДЕНТЫ</a></h3><div class="small-number" id="exceptions">01</div></div></div>
+</section>
+
+</div>
+
+<section class="panel production" id="line" tabindex="-1"><h3>Производственный маршрут</h3><label for="route-order">Заказ </label><select id="route-order"><option value="248">WO-0248</option><option value="249">WO-0249</option><option value="250">WO-0250</option></select><p class="route-help">Нажмите на номер, чтобы отметить готовность всех изделий до него включительно. Повторное нажатие снимет отметку с этого и последующих изделий.</p><div class="flow"></div><p class="route-message" role="status"></p><a id="route-order-link" href="#orders">Открыть заказ</a></section>
+<section class="panel orders" id="orders">
+<h3>Заказы</h3>
+<div id="work-orders"></div>
+<a href="#line">К маршруту выбранного заказа ↗</a>
+</section>
+</div>
+</section>
+<section id="spectrum" class="workspace analyzer" aria-labelledby="spectrum-title">
+<header class="section-head"><div><p class="label">АВТОЗВУК</p><h1 id="spectrum-title">Анализатор спектра для автозвука</h1><p class="audio-intro">Настройте звук в машине с помощью микрофона и свипа от 20 Гц до 20 кГц. Сравните частотную характеристику до и после коррекции и перенесите поправки в эквалайзер магнитолы.</p></div></header>
+<div class="console analyzer-console"><nav id="audio-modes" aria-label="Measurement mode"><button data-tab="auto" aria-pressed="true">Авто</button><button data-tab="analyzer" aria-pressed="false">Анализатор</button><button data-tab="sweep" aria-pressed="false">Свип</button><button data-tab="instrument" aria-pressed="false">Инструмент</button><button data-tab="track" aria-pressed="false">Трек</button></nav>
+<section class="panel input-panel" id="live-display" hidden><div class="mic-row"><canvas id="live-chart" role="img" aria-label="Live microphone spectrum in dBFS"></canvas></div><section id="live"><p id="live-phase">Входной спектр · дБFS</p>
+<progress id="live-progress" value="0" max="1" aria-label="Recording progress"></progress><p class="legend"><span style="--trace:#78adff">Микрофон</span></p>
+
+</section>
+</section>
+<div class="mode-tools"><section class="panel" data-mode="auto"><button id="auto-run">Запустить калибровку</button><div class="auto-monitor"><p class="legend"><span style="--trace:#78adff">Микрофон</span> <span style="--trace:#a6acff">Эталон</span> · dBFS</p><canvas id="auto-spectrum" role="img" aria-label="Microphone and reference"></canvas></div><p id="auto-phase" role="status"></p><ol id="auto-scores"></ol><p>Frequency response · dB</p><canvas id="auto-chart" aria-label="Frequency response" role="img"></canvas><p id="auto-best"></p><ul class="eq-gains" id="auto-bands"></ul></section><section class="panel" id="sweep-mode" data-mode="sweep" hidden><div class="audio-actions"><button id="measure" type="button">Воспроизвести без микрофона</button><button type="button" class="mic-connect" data-for="sweep">Включить микрофон</button></div></section>
+<section class="panel instrument-panel" id="instrument-lab" data-mode="instrument" hidden><h3>Спектр инструмента</h3>
+
+<div class="instrument-layout"><div><div id="instrument" role="group" aria-label="Reference sounds"></div>
+<p id="instrument-range"></p><div class="audio-actions"><button id="instrument-play" type="button">Воспроизвести</button></div></div>
+<div><div class="mic-prompt"><span id="instrument-caption"></span><button type="button" class="mic-connect">Включить микрофон</button></div><canvas id="instrument-chart" role="img" aria-label="Instrument spectrum with its focus range highlighted"></canvas></div></div>
+</section><section class="panel" id="track-mode" data-mode="track" hidden><h3>Сравнение трека</h3><div class="audio-fields"><div><label for="track">Эталонный трек · MP3 или WAV</label><div class="audio-control track-control"><span class="track-symbol" aria-hidden="true">♪</span><span id="track-name">Выбрать аудиофайл</span><span aria-hidden="true">↗</span><input id="track" type="file" accept="audio/*,.mp3,.wav"></div></div>
+<div><label for="offset">Фрагмент трека · <output id="excerpt">Выберите трек</output></label><input id="offset" type="range" min="0" max="0" step="0.1" value="0" disabled></div></div>
+<button id="compare" disabled>Запустить анализ</button><p id="track-summary"></p></section>
+</div>
+<p id="status" role="status"></p><section class="panel" id="result" hidden><div id="comparison" hidden><div class="mic-prompt"><h3>Микрофон и эталон</h3><button type="button" class="mic-connect" data-for="sweep">Включить микрофон</button></div><p class="legend"><span style="--trace:#78adff">Микрофон</span> <span style="--trace:#a6acff">Эталон</span></p><canvas id="comparison-chart" role="img" aria-label="Microphone and reference"></canvas></div><h3>Кривая коррекции</h3><div class="mic-prompt"><span id="legend"></span><button type="button" class="mic-connect" data-for="sweep instrument">Включить микрофон</button></div><canvas id="chart" role="img" aria-label="Recommended gain by frequency in decibels"></canvas><p id="quality"></p><div class="curve-actions"><button id="baseline" class="audio-secondary" hidden>Сохранить кривую</button><button id="delete-curve" class="audio-secondary" disabled>Удалить кривую</button></div>
+</section><section class="panel" id="eq-settings" hidden><h3>Настройки эквалайзера</h3><label for="bands">Центральные частоты полос магнитолы (Гц)</label><div class="audio-control band-control"><span aria-hidden="true">Гц</span><textarea id="bands" rows="2" spellcheck="false">32, 64, 125, 160, 250, 315, 500, 630, 800, 1000, 1250, 1600, 2500, 3150, 5000, 6300, 8000, 10000, 12500, 16000</textarea></div><p id="eq-note"></p><ul id="gains" class="eq-gains" aria-label="Gain adjustments by band"></ul></section></div>
+<footer><button type="button" class="mic-connect">Включить микрофон</button> <span>Звук обрабатывается на этом устройстве.</span></footer></section>
+</main>
+<div id="dashboard-tip" role="tooltip" hidden></div>
+</body>
+</html>
