@@ -216,7 +216,7 @@ Peak:|Пик:
 Dip:|Провал:
 Hz|Гц
 dB|дБ
-`.trim().split('\n').map(line => line.trim().split('|'));
+`.trim().split('\n').map(line => line.trim().split('|')).filter(([key, value]) => key && value);
   const dict = new Map(pairs);
   const phrases = [...dict.keys()].sort((a,b) => b.length-a.length)
     .map(key => key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
