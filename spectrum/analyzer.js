@@ -171,9 +171,9 @@ function eqSettings(response, centers) {
     const levels = points.filter(p => p.db !== null).map(p => p.db).sort((a, b) => a - b);
     if (levels.length < Math.max(2, Math.ceil(points.length * .65))) return { hz, gain: null };
     const median = levels[Math.floor(levels.length / 2)];
-    const broadDip = levels.filter(db => db <= -2).length / levels.length >= .75;
-    const gain = Math.round(Math.max(-6, Math.min(broadDip ? 2 : 0, -median)));
-    return { hz, gain: Math.abs(median) < 1.5 ? 0 : gain };
+    const broadDip = levels.filter(db => db <= -1).length / levels.length >= .75;
+    const gain = Math.round(Math.max(-12, Math.min(broadDip ? 12 : 0, -median)));
+    return { hz, gain: Math.abs(median) < 1 ? 0 : gain };
   });
 }
 
@@ -270,6 +270,7 @@ async function startMonitor() {
         power.forEach((v,i)=>{m.floor[i] += ((v || 0)-m.floor[i])/m.samples});
         if (now >= m.until) {m.until=0; $('noise-state').textContent='Noise floor applied'; $('noise-cut').textContent='Reset filter';}
       } else if (m.floor) power = power.map((v,i)=>v===null ? null : Math.max(0,v-m.floor[i]));
+      m.sampleTime = now;
       microphoneTrace=referencePoints(power);
       drawComparison();
       draw($('live-chart'),[{color:accent,points:microphoneTrace}],true);
@@ -392,7 +393,13 @@ async function capture(file, offset, signal, instrument, filters = [], existingS
       }
       tail.connect(offline.destination);
       src.start();
-      originals = [(await offline.startRendering()).getChannelData(0)];
+      const corrected = (await offline.startRendering()).getChannelData(0);
+      const peak = corrected.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+      if (peak > .98) {
+        const trim = .98 / peak;
+        for (let i = 0; i < corrected.length; i++) corrected[i] *= trim;
+      }
+      originals = [corrected];
       signal.throwIfAborted();
     }
     if (comparing) {
@@ -813,7 +820,7 @@ function drawAuto() {
 }
 function nextFilters(response, bands) {
   return eqSettings(response,bands.map(b=>b.hz)).map(({gain},i)=>({
-    ...bands[i], gain:Math.max(-6,Math.min(2,bands[i].gain+(gain || 0)))
+    ...bands[i], gain:Math.max(-12,Math.min(12,bands[i].gain+(gain || 0)))
   }));
 }
 function summarizeAuto() {
@@ -859,9 +866,9 @@ $('auto-run').onclick=async()=>{
       const {response}=await capture(null,0,active.signal,null,filters);
       active.signal.throwIfAborted();
       autoPasses.push({response,filters});
-      const {best,score}=summarizeAuto();
+      const {best}=summarizeAuto();
       const candidate=nextFilters(autoPasses[best].response,autoPasses[best].filters);
-      if(pass>=1 && (score<=1.5 || autoPasses.some(p=>p.filters.every((b,i)=>b.gain===candidate[i].gain))))break;
+      if(pass>=1 && (autoPasses.some(p=>p.filters.every((b,i)=>b.gain===candidate[i].gain))))break;
       filters=candidate;
     }
     phase.textContent='Calibration complete';
@@ -1105,6 +1112,47 @@ $('instrument-play').onclick = async () => {
   return startInstrumentLoop();
 };
 
+// Match the envelopes in the selected instrument band on the animation clock.
+function instrumentSync(range) {
+  const bins = frequencies.map((hz,i) => hz >= range[0] && hz <= range[1] ? i : -1).filter(i => i >= 0);
+  const envelope = power => Math.log(Math.max(1e-12,bins.reduce((sum,i) => sum + (power[i] || 0),0)));
+  const refs = [], inputs = [];
+  let delay = 0, nextFit = 0;
+  function nearest(time) {
+    let lo = 0, hi = refs.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (refs[mid].time < time) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo && time - refs[lo-1].time < refs[lo].time - time) lo--;
+    return Math.abs(refs[lo].time - time) <= 65 ? refs[lo] : null;
+  }
+  return (now, power, micTime, mic) => {
+    refs.push({time:now, power, level:envelope(power)});
+    while (refs[0].time < now - 5000) refs.shift();
+    if (inputs.at(-1)?.time !== micTime) inputs.push({time:micTime, level:envelope(mic)});
+    while (inputs.length && inputs[0].time < now - 4000) inputs.shift();
+    if (inputs.length >= 16 && now >= nextFit) {
+      nextFit = now + 500;
+      let best = .65;
+      for (let lag = 0; lag <= 600; lag += 15) {
+        let n=0, x=0, y=0, xx=0, yy=0, xy=0;
+        for (const input of inputs) {
+          if (input.time < refs[0].time + 600) continue;
+          const ref = nearest(input.time-lag);
+          if (!ref) continue;
+          const a=ref.level, b=input.level;
+          n++; x+=a; y+=b; xx+=a*a; yy+=b*b; xy+=a*b;
+        }
+        if (n < 12 || n*yy-y*y < .04*n*n || n*xx-x*x < .04*n*n) continue;
+        const score=(n*xy-x*y)/Math.sqrt((n*xx-x*x)*(n*yy-y*y));
+        if (score > best + .015) {best=score; delay=lag;}
+      }
+    }
+    return nearest(micTime-delay)?.power;
+  };
+}
 async function startInstrumentLoop() {
   const context = new AudioContext();
   const source = context.createBufferSource();
@@ -1130,17 +1178,25 @@ async function startInstrumentLoop() {
     calibration = { frames: [], elapsed: 0, response: null };
     calibrationByInstrument.set(selectedInstrument, calibration);
   }
-  let previousSample, nextUpdate = 0;
+  let previousSample, nextUpdate = 0, sync, syncMonitor;
   let last = -100;
   function frame(now) {
     if (preview !== session) return;
     if (now - last >= 65) {
-      const powers = read();
-      drawReference(referencePoints(powers));
-      if (monitor && microphoneTrace) {
+      let powers = read();
+      if (monitor !== syncMonitor) {
+        syncMonitor = monitor;
+        sync = instrumentSync(instruments[selectedInstrument].range);
+        previousSample = undefined;
+      }
+      if (monitor && microphoneTrace && Number.isFinite(monitor.sampleTime)) {
+        powers = sync(now, powers, monitor.sampleTime, microphoneTrace.map(p => 10 ** (p.db / 10) * (p.db !== null)));
+      }
+      if (powers) drawReference(referencePoints(powers));
+      if (powers && monitor && microphoneTrace && monitor.sampleTime !== previousSample) {
         // Count only time with both inputs present; pauses preserve the calibration.
-        const duration = previousSample === undefined ? 65 : Math.min(now - previousSample, 200);
-        previousSample = now;
+        const duration = previousSample === undefined ? 65 : Math.min(monitor.sampleTime - previousSample, 200);
+        previousSample = monitor.sampleTime;
         calibration.elapsed += duration;
         calibration.frames.push({end:calibration.elapsed, duration, reference:powers,
           mic:microphoneTrace.map(point => point.db === null ? 0 : 10 ** (point.db / 10))});
@@ -1165,7 +1221,7 @@ async function startInstrumentLoop() {
             renderEQ();
           }
         }
-      } else previousSample = undefined;
+      } else if (!monitor) previousSample = undefined;
       last = now;
     }
     session.frame = requestAnimationFrame(frame);
