@@ -1,7 +1,7 @@
 "use strict";
 
 const cachePrefix = "erp-portfolio:" + self.registration.scope + ":";
-const cacheName = cachePrefix + "742508c0674dc429-c722a50819a4a509";
+const cacheName = cachePrefix + "242c4e2824e0b02e-07fcb8781c1cfe45";
 const assets = [
   "index.html",
   "ru.html",
