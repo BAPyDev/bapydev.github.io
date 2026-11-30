@@ -14,25 +14,25 @@ window.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
 <meta name="apple-mobile-web-app-title" content="Car Audio EQ">
 <link rel="icon" type="image/png" href="icons/icon-192.png?v=a12fd0c30b1077ae">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=fccc07772e83da1f">
-<title>Car audio spectrum analyzer and equalizer calibration</title>
+<title>Car stereo EQ calibration and online spectrum analyzer</title>
 <meta name="description" content="Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.">
 <link rel="canonical" href="https://bapydev.github.io/">
 <link rel="alternate" hreflang="en" href="https://bapydev.github.io/">
 <link rel="alternate" hreflang="ru" href="https://bapydev.github.io/ru.html">
 <link rel="alternate" hreflang="x-default" href="https://bapydev.github.io/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Car audio spectrum analyzer and equalizer calibration">
+<meta property="og:title" content="Car stereo EQ calibration and online spectrum analyzer">
 <meta property="og:description" content="Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.">
 <meta property="og:url" content="https://bapydev.github.io/">
 <meta name="twitter:card" content="summary">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Car audio spectrum analyzer and equalizer calibration","description":"Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.","url":"https://bapydev.github.io/","inLanguage":"en","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Car stereo EQ calibration and online spectrum analyzer","description":"Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.","url":"https://bapydev.github.io/","inLanguage":"en","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css?v=e684c388bd59f0ff">
 <script src="app.js?v=fb049bbc915a9b1f" defer></script>
 <script src="production.js?v=14aae60a07f656e9" defer></script>
 <script src="spectrum/capture.js?v=70440663d853a1ee" defer></script>
 <script src="spectrum/analyzer.js?v=089fb206bb9cc2ef" defer></script>
-<script src="locale.js?v=7ce7ffa9d287b8db" defer></script></head>
+<script src="locale.js?v=ab4848405a4e9ba5" defer></script></head>
 <body>
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5PTBLWK3" height="0" width="0" style="display:none;visibility:hidden" title="Google Tag Manager"></iframe></noscript>
 <div class="scene" aria-hidden="true"><div class="scene-image"><div class="lamp-cutout" aria-hidden="true"></div><canvas id="clock-face" width="260" height="136"></canvas></div></div>
@@ -108,6 +108,7 @@ window.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
 </div>
 <p id="status" role="status"></p><section class="panel" id="result" hidden><div id="comparison" hidden><div class="mic-prompt"><h3>Microphone and reference</h3><button type="button" class="mic-connect" data-for="sweep">Enable microphone</button></div><p class="legend"><span style="--trace:#78adff">Microphone</span> <span style="--trace:#a6acff">Reference</span></p><canvas id="comparison-chart" role="img" aria-label="Microphone and reference"></canvas></div><h3>EQ correction curve</h3><div class="mic-prompt"><span id="legend"></span><button type="button" class="mic-connect" data-for="sweep instrument">Enable microphone</button></div><canvas id="chart" role="img" aria-label="Recommended gain by frequency in decibels"></canvas><p id="quality"></p><div class="curve-actions"><button id="baseline" class="audio-secondary" hidden>Save curve</button><button id="delete-curve" class="audio-secondary" disabled>Delete curve</button></div>
 </section><section class="panel" id="eq-settings" hidden><h3>Equalizer adjustments</h3><label for="bands">Head unit band centers (Hz)</label><div class="audio-control band-control"><span aria-hidden="true">Hz</span><textarea id="bands" rows="2" spellcheck="false">32, 64, 125, 160, 250, 315, 500, 630, 800, 1000, 1250, 1600, 2500, 3150, 5000, 6300, 8000, 10000, 12500, 16000</textarea></div><p id="eq-note"></p><ul id="gains" class="eq-gains" aria-label="Gain adjustments by band"></ul></section></div>
+<details class="panel"><summary>How to set your car stereo equalizer with a microphone</summary><p>Start with the EQ bands at zero. Park the car, keep the cabin quiet and place the microphone at ear height in the listening position. Keep the volume and microphone position the same throughout the test.</p><p>In Auto mode, enter the band frequencies shown on your head unit and start calibration. The first sweep measures the cabin response. Later sweeps test the proposed EQ settings and show which pass had the smallest overall deviation.</p><p>Apply the gains from the best pass to your head unit. For example, −3 dB at 500 Hz means lowering the 500 Hz band by three decibels. Run a fresh sweep to check the result at the same listening position.</p></details>
 <footer><button type="button" class="mic-connect">Enable microphone</button> <span>Audio is processed on this device.</span></footer></section>
 </main>
 <div id="dashboard-tip" role="tooltip" hidden></div>

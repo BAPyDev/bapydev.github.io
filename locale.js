@@ -1,6 +1,11 @@
 "use strict";
 (() => {
   const pairs = `
+How to set your car stereo equalizer with a microphone|Как настроить эквалайзер магнитолы с помощью микрофона
+Start with the EQ bands at zero. Park the car, keep the cabin quiet and place the microphone at ear height in the listening position. Keep the volume and microphone position the same throughout the test.|Выставьте полосы эквалайзера на ноль. Припаркуйтесь, обеспечьте тишину в салоне и расположите микрофон на высоте уха слушателя. Сохраняйте громкость и положение микрофона одинаковыми во всех прогонах.
+In Auto mode, enter the band frequencies shown on your head unit and start calibration. The first sweep measures the cabin response. Later sweeps test the proposed EQ settings and show which pass had the smallest overall deviation.|В режиме «Авто» укажите частоты полос вашей магнитолы и запустите калибровку. Первый свип измеряет АЧХ салона. Следующие прогоны проверяют предложенные настройки эквалайзера и показывают, при каком из них общее отклонение было меньше.
+Apply the gains from the best pass to your head unit. For example, −3 dB at 500 Hz means lowering the 500 Hz band by three decibels. Run a fresh sweep to check the result at the same listening position.|Перенесите поправки лучшего прогона в магнитолу. Например, −3 дБ на 500 Гц означает, что полосу 500 Гц нужно опустить на три децибела. Запустите отдельный свип, чтобы проверить результат в той же точке салона.
+
 ARTEM BORISENKO|АРТЁМ БОРИСЕНКО
 Artem Borisenko|Артём Борисенко
 Manufacturing ERP|ERP для производства
@@ -81,7 +86,7 @@ Show required previous step|Показать предыдущий этап
 Reopen from unit|Снять готовность с изделия №
 Mark ready through unit|Отметить готовность до изделия №
 CAR AUDIO|АВТОЗВУК
-Car audio spectrum analyzer and equalizer calibration|Анализатор спектра и настройка эквалайзера в машине
+Car stereo EQ calibration and online spectrum analyzer|Настройка эквалайзера магнитолы онлайн — анализатор спектра
 Car audio spectrum analyzer|Анализатор спектра для автозвука
 Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.|Настройте звук в машине с помощью микрофона и свипа от 20 Гц до 20 кГц. Сравните частотную характеристику до и после коррекции и перенесите поправки в эквалайзер магнитолы.
 Spectrum analyzer|Анализатор спектра
@@ -263,7 +268,7 @@ dB|дБ
   function apply(){
     document.documentElement.lang=lang;
     const url='https://bapydev.github.io/'+(lang==='ru'?'ru.html':'');
-    const title=translate('Car audio spectrum analyzer and equalizer calibration');
+    const title=translate('Car stereo EQ calibration and online spectrum analyzer');
     const description=translate('Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.');
     document.querySelector('link[rel=canonical]').href=url;
     document.querySelector('meta[property="og:url"]').content=url;
