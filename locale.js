@@ -113,6 +113,9 @@ Recording progress|Ход записи
 Measurement mode|Режим измерения
 Auto|Авто
 Start calibration|Запустить калибровку
+Calibration signal|Тестовый сигнал
+Pink noise|Розовый шум
+Measuring with pink noise|Измерение с розовым шумом
 Checking microphone · baseline sweep|Проверка микрофона · исходный свип
 Verifying correction|Проверяем коррекцию
 Verifying refined correction|Проверяем уточнённую коррекцию

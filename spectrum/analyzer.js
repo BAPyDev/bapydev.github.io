@@ -51,6 +51,31 @@ function fft(real, imag, inverse = false) {
   }
 }
 
+function pinkNoise(rate) {
+  const length = 4 * rate;
+  const size = 2 ** Math.ceil(Math.log2(length));
+  const real = new Float64Array(size), imag = new Float64Array(size);
+  // Fixed phases keep the acoustic stimulus repeatable across verification passes.
+  let seed = 73939;
+  const last = Math.floor(Math.min(20000, rate * .47) * size / rate);
+  for (let bin = Math.ceil(20 * size / rate); bin <= last; bin++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const phase = 2 * Math.PI * seed / 4294967296;
+    const amplitude = 1 / Math.sqrt(bin);
+    real[bin] = real[size-bin] = amplitude * Math.cos(phase);
+    imag[bin] = amplitude * Math.sin(phase);
+    imag[size-bin] = -imag[bin];
+  }
+  fft(real, imag, true);
+  const samples = new Float32Array(length);
+  let peak = 0;
+  for (let i = 0; i < length; i++) {
+    samples[i] = real[i] * Math.min(1, i / (rate * .02), (length-1-i) / (rate * .02));
+    peak = Math.max(peak, Math.abs(samples[i]));
+  }
+  return samples.map(v => v * .22 / peak);
+}
+
 function findMarker(recording, marker, rate, earliest = 0) {
   recording = recording.subarray(earliest, earliest + Math.round(rate * 1.8));
   const length = recording.length;
@@ -348,7 +373,7 @@ async function decodeExcerpt(context,file,offset){
   v.setUint32(16,format.length,true);bytes.set(format,20);tag(20+format.length,'data');v.setUint32(24+format.length,length,true);
   return {buffer:await context.decodeAudioData(await new Blob([header,file.slice(pos+start,pos+start+length)]).arrayBuffer()),offset:0};
 }
-async function capture(file, offset, signal, instrument, filters = [], existingStream = null) {
+async function capture(file, offset, signal, instrument, filters = [], existingStream = null, stimulus = 'sweep') {
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
     throw new Error('Open the analyzer over HTTPS or localhost in a browser with microphone access.');
   }
@@ -374,13 +399,13 @@ async function capture(file, offset, signal, instrument, filters = [], existingS
       throw new Error('The microphone sample rate is too low. Check whether Bluetooth switched to headset mode.');
     }
     const marker = sweep(rate, .14, 650, 3900, .19);
-    const testSweep = comparing ? null : sweep(rate, 4, 20, Math.min(20000, rate * .47), .22);
-    let originals = [testSweep];
+    const testSignal = comparing ? null : stimulus === 'pink' ? pinkNoise(rate) : sweep(rate, 4, 20, Math.min(20000, rate * .47), .22);
+    let originals = [testSignal];
     if (filters.some(b => b.gain)) {
-      const offline = new OfflineAudioContext(1, testSweep.length, rate);
+      const offline = new OfflineAudioContext(1, testSignal.length, rate);
       const src = offline.createBufferSource();
-      src.buffer = offline.createBuffer(1, testSweep.length, rate);
-      src.buffer.copyToChannel(testSweep,0);
+      src.buffer = offline.createBuffer(1, testSignal.length, rate);
+      src.buffer.copyToChannel(testSignal,0);
       let tail = src;
       for (const band of filters.filter(b => b.gain && b.hz < rate / 2)) {
         const filter = offline.createBiquadFilter();
@@ -485,14 +510,15 @@ async function capture(file, offset, signal, instrument, filters = [], existingS
     const markerIndex = findMarker(recorded.subarray(0, cursor), marker, rate, earliest);
     if (markerIndex < 0) throw new Error('Sync signal not detected. Check that the head unit plays the test signal during recording.');
     const start = markerIndex + contentAt - markerAt;
-    const end = start + contentLength + (comparing ? 0 : Math.round(rate * .23));
+    const end = start + contentLength + (comparing || stimulus === 'pink' ? 0 : Math.round(rate * .23));
     if (end > cursor) throw new Error('Recording ended before the test signal. Run the measurement again.');
     const sample = recorded.subarray(start, end);
     let clipped = 0;
     for (const value of sample) if (Math.abs(value) >= .995) clipped++;
     if (clipped > 6) throw new Error('The microphone clipped. Lower the volume and repeat the measurement.');
     const response = comparing ? trackResponse(originals, sample, quiet, rate, instrument?.range)
-      : sweepResponse(testSweep, sample, quiet, rate);
+      : stimulus === 'pink' ? trackResponse([testSignal], sample, quiet, rate)
+      : sweepResponse(testSignal, sample, quiet, rate);
     return { response, processingVerified };
   } finally {
     stopVisual?.();
@@ -857,13 +883,15 @@ $('auto-run').onclick=async()=>{
   const resume=Boolean(monitor);
   stopMonitor();stopPreview();
   active=new AbortController();micUI();updateButtons();
+  const stimulus = $('auto-signal').value;
+  $('auto-signal').disabled = true;
   autoPasses=[];drawAuto();
   for(const id of ['auto-best','auto-bands','auto-scores','status']) $(id).replaceChildren();
   $('auto-run').textContent='Stop recording';
   try {
     for(let pass=0;pass<3;pass++){
-      phase.textContent=['Checking microphone · baseline sweep','Verifying correction','Verifying refined correction'][pass];
-      const {response}=await capture(null,0,active.signal,null,filters);
+      phase.textContent=[stimulus === 'pink' ? 'Measuring with pink noise' : 'Checking microphone · baseline sweep','Verifying correction','Verifying refined correction'][pass];
+      const {response}=await capture(null,0,active.signal,null,filters,null,stimulus);
       active.signal.throwIfAborted();
       autoPasses.push({response,filters});
       const {best}=summarizeAuto();
@@ -875,7 +903,7 @@ $('auto-run').onclick=async()=>{
   } catch(error){
     phase.textContent=active.signal.aborted?'Recording stopped.':error.name==='NotAllowedError'?'Allow microphone access in the site settings.':error.message;
   } finally {
-    active=null;micUI();updateButtons();$('auto-run').textContent='Start calibration';
+    $('auto-signal').disabled=false;active=null;micUI();updateButtons();$('auto-run').textContent='Start calibration';
     if(resume && !analyzer.hidden)startMonitor();
   }
 };

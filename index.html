@@ -31,8 +31,8 @@ window.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
 <script src="app.js?v=fb049bbc915a9b1f" defer></script>
 <script src="production.js?v=14aae60a07f656e9" defer></script>
 <script src="spectrum/capture.js?v=70440663d853a1ee" defer></script>
-<script src="spectrum/analyzer.js?v=089fb206bb9cc2ef" defer></script>
-<script src="locale.js?v=b4ee74a7ebb302d7" defer></script></head>
+<script src="spectrum/analyzer.js?v=0cbde49e64d31993" defer></script>
+<script src="locale.js?v=1cbfad25211081c8" defer></script></head>
 <body>
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5PTBLWK3" height="0" width="0" style="display:none;visibility:hidden" title="Google Tag Manager"></iframe></noscript>
 <div class="scene" aria-hidden="true"><div class="scene-image"><div class="lamp-cutout" aria-hidden="true"></div><canvas id="clock-face" width="260" height="136"></canvas></div></div>
@@ -96,7 +96,7 @@ window.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
 
 </section>
 </section>
-<div class="mode-tools"><section class="panel" data-mode="auto"><button id="auto-run">Start calibration</button><div class="auto-monitor"><p class="legend"><span style="--trace:#78adff">Microphone</span> <span style="--trace:#a6acff">Reference</span> · dBFS</p><canvas id="auto-spectrum" role="img" aria-label="Microphone and reference"></canvas></div><p id="auto-phase" role="status"></p><ol id="auto-scores"></ol><p>Frequency response · dB</p><canvas id="auto-chart" aria-label="Frequency response" role="img"></canvas><p id="auto-best"></p><ul class="eq-gains" id="auto-bands"></ul></section><section class="panel" id="sweep-mode" data-mode="sweep" hidden><div class="audio-actions"><button id="measure" type="button">Play without microphone</button><button type="button" class="mic-connect" data-for="sweep">Enable microphone</button></div></section>
+<div class="mode-tools"><section class="panel" data-mode="auto"><label>Calibration signal <select id="auto-signal"><option value="sweep">Sweep</option><option value="pink">Pink noise</option></select></label> <button id="auto-run">Start calibration</button><div class="auto-monitor"><p class="legend"><span style="--trace:#78adff">Microphone</span> <span style="--trace:#a6acff">Reference</span> · dBFS</p><canvas id="auto-spectrum" role="img" aria-label="Microphone and reference"></canvas></div><p id="auto-phase" role="status"></p><ol id="auto-scores"></ol><p>Frequency response · dB</p><canvas id="auto-chart" aria-label="Frequency response" role="img"></canvas><p id="auto-best"></p><ul class="eq-gains" id="auto-bands"></ul></section><section class="panel" id="sweep-mode" data-mode="sweep" hidden><div class="audio-actions"><button id="measure" type="button">Play without microphone</button><button type="button" class="mic-connect" data-for="sweep">Enable microphone</button></div></section>
 <section class="panel instrument-panel" id="instrument-lab" data-mode="instrument" hidden><h3>Instrument spectrum</h3>
 
 <div class="instrument-layout"><div><div id="instrument" role="group" aria-label="Reference sounds"></div>
