@@ -213,7 +213,21 @@ const rawColor = '#93a4ae';
 const noiseEnd = 2.1;
 const noiseStart = .24;
 const filterEnd = 2.85;
-let current, track, active;
+let track, active;
+const sweepAverages = new Map();
+function accumulateSweep(key, response) {
+  let average = sweepAverages.get(key);
+  if (!average) {
+    average = {count:0, bins:frequencies.map(() => ({sum:0, count:0}))};
+    sweepAverages.set(key, average);
+  }
+  average.count++;
+  average.response = response.map(({hz,db},i) => {
+    const bin = average.bins[i];
+    if (Number.isFinite(db)) { bin.sum += db; bin.count++; }
+    return {hz, db:bin.count ? bin.sum / bin.count : null};
+  });
+}
 let microphoneTrace, preliminaryResponse;
 const comparisonFrames = {};
 function drawComparison() {
@@ -281,7 +295,7 @@ $('continuous-noise').onclick = async () => {
   }
 };
 window.addEventListener('pagehide', stopContinuousNoise);
-function sweepLabel(){return sweepPlayback ? 'Stop playback' : monitor ? 'Run sweep · 20 Hz–20 kHz' : 'Play without microphone';}
+function sweepLabel(){return sweepPlayback ? 'Stop playback' : monitor ? ($('sweep-signal').value === 'pink' ? 'Measure pink noise' : 'Run sweep · 20 Hz–20 kHz') : 'Play without microphone';}
 for (const button of document.querySelectorAll('.mic-connect')) {
   button.onclick = () => { if (!monitor && !micPending && !active) startMonitor(); };
 }
@@ -378,6 +392,7 @@ function updateButtons() {
     $(id).disabled = Boolean(active && !measuring) || (id === 'compare' && !$('track').files.length);
     if (id !== 'instrument-play' || !preview) $(id).textContent = measuring ? 'Stop recording' : label;
   }
+  $('sweep-signal').disabled = Boolean(active || sweepPlayback);
   $('track').disabled = Boolean(active);
   $('offset').disabled = Boolean(active) || !$('track').files.length || Number($('offset').max) <= 0;
 
@@ -759,6 +774,7 @@ const signed = db => `${db > 0 ? '+' : ''}${db} dB`;
 const curveCache = new Map();
 let displayedCurveKey;
 function curveKey() {
+  if (mode === 'sweep' && $('sweep-signal').value === 'pink') return 'spectrum.curve.v1.sweep.pink';
   return 'spectrum.curve.v1.' + (mode === 'instrument' ? mode + '.' + instruments[selectedInstrument].name : mode);
 }
 function savedCurve(key) {
@@ -776,7 +792,7 @@ function savedCurve(key) {
   return curveCache.get(key);
 }
 function measuredCurve() {
-  return preliminaryResponse || (mode === 'sweep' ? current?.response : mode === 'track' ? track?.response : instrumentResponse);
+  return preliminaryResponse || (mode === 'sweep' ? sweepAverages.get($('sweep-signal').value)?.response : mode === 'track' ? track?.response : instrumentResponse);
 }
 function renderEQ() {
   $('result').hidden = $('eq-settings').hidden = mode === 'analyzer' || mode === 'auto';
@@ -784,6 +800,10 @@ function renderEQ() {
   $('comparison').hidden = mode !== 'sweep' && mode !== 'track';
   if (mode === 'analyzer') return;
   drawComparison();
+  const count = sweepAverages.get($('sweep-signal').value)?.count || 0;
+  $('sweep-average').hidden = mode !== 'sweep';
+  $('sweep-count').textContent = count;
+  $('clear-average').disabled = !count || Boolean(active);
   const key = curveKey();
   const saved = savedCurve(key);
   if (displayedCurveKey !== key && saved) $('bands').value = saved.centers.join(', ');
@@ -851,7 +871,7 @@ async function run(file, instrument = null) {
   if (mode === 'sweep') { status.textContent = ''; $('measure').textContent = 'Preparing capture…'; }
   else status.textContent = 'Preparing capture…';
   try {
-    const result = await capture(file, offset, active.signal, instrument, [], existingStream);
+    const result = await capture(file, offset, active.signal, instrument, [], existingStream, mode === 'sweep' ? $('sweep-signal').value : 'sweep');
     if (instrument) {
       instrumentResponse = result.response;
 
@@ -867,7 +887,7 @@ async function run(file, instrument = null) {
         + (result.processingVerified ? '' : ' The browser could not verify that all microphone processing was disabled.');
       renderCharts();
     } else {
-      current = result;
+      accumulateSweep($('sweep-signal').value, result.response);
       renderMeasure();
     }
     lastMeasurementMode = mode;
@@ -884,6 +904,7 @@ async function run(file, instrument = null) {
     draw($('live-chart'), [], true);
     if(resumeMonitor && !analyzer.hidden) startMonitor();
     updateButtons();
+    renderEQ();
   }
 }
 
@@ -960,6 +981,7 @@ function stopSweepPlayback(){
   if(!sweepPlayback)return;
   const {context,source,frame}=sweepPlayback;
   sweepPlayback=null;
+  $('sweep-signal').disabled=false;
   source.onended=null;
   cancelAnimationFrame(frame);
   source.stop();
@@ -968,6 +990,16 @@ function stopSweepPlayback(){
   drawComparison();
 }
 window.addEventListener('pagehide',stopSweepPlayback);
+$('sweep-signal').onchange = () => {
+  delete comparisonFrames.sweep;
+  micUI();
+  renderEQ();
+};
+$('clear-average').onclick = () => {
+  if (active) return;
+  sweepAverages.delete($('sweep-signal').value);
+  renderEQ();
+};
 $('measure').onclick = async () => {
   if(sweepPlayback)return stopSweepPlayback();
   if(active || monitor)return run(null);
@@ -976,8 +1008,9 @@ $('measure').onclick = async () => {
     const source=context.createBufferSource();
     const session={context,source,frame:0};
     sweepPlayback=session;
+    $('sweep-signal').disabled=true;
     const rate=context.sampleRate;
-    const samples=sweep(rate,4,20,Math.min(20000,rate*.47),.22);
+    const samples=$('sweep-signal').value === 'pink' ? pinkNoise(rate) : sweep(rate,4,20,Math.min(20000,rate*.47),.22);
     source.buffer=context.createBuffer(1,samples.length,rate);
     source.buffer.copyToChannel(samples,0);
     source.connect(context.destination);
