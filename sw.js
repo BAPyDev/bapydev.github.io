@@ -1,7 +1,7 @@
 "use strict";
 
 const cachePrefix = "erp-portfolio:" + self.registration.scope + ":";
-const cacheName = cachePrefix + "0eda644f88cf0083-f39b20a4e19318fe";
+const cacheName = cachePrefix + "03b371083cd6e135-bdb8a8aefb294633";
 const assets = [
   "index.html",
   "ru.html",
@@ -13,7 +13,7 @@ const assets = [
   "icons/icon-512.png?v=95e3ee8a7417b657",
   "app.webmanifest?v=e2c4a95ce78d234b",
   "icons/apple-touch-icon.png?v=fccc07772e83da1f",
-  "style.css?v=e684c388bd59f0ff",
+  "style.css?v=5054574509e34631",
   "app.js?v=fb049bbc915a9b1f",
   "production.js?v=14aae60a07f656e9",
   "spectrum/capture.js?v=70440663d853a1ee",

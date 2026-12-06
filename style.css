@@ -727,3 +727,25 @@ html:not([data-pointer-focus]) .profile-trigger:focus-visible .expand-label {out
 #comparison > .mic-prompt {justify-content:flex-start;text-align:left;}
 #comparison > .mic-prompt h3 {margin:0;}
 @media(min-width:701px){#mic-panel {position:sticky;top:12px;}}
+
+#auto-signal {
+  appearance: none;
+  color-scheme: dark;
+  font: inherit;
+  font-size: .9em;
+  color: var(--text);
+  background-color: var(--surface);
+  background-image: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%228%22 viewBox=%220 0 12 8%22%3E%3Cpath d=%22m1 1 5 5 5-5%22 fill=%22none%22 stroke=%22%2378adff%22 stroke-width=%221.5%22/%3E%3C/svg%3E');
+  background-repeat: no-repeat;
+  background-position: right .65rem center;
+  border: 1px solid #425465;
+  border-radius: 0;
+  padding: .4em 1.9rem .4em .65rem;
+  cursor: pointer;
+}
+#auto-signal:hover:enabled { border-color: #78adff; }
+#auto-signal:focus-visible { outline: 2px solid #78adff; outline-offset: 2px; }
+#auto-signal:disabled { opacity: .6; cursor: default; }
+@media (forced-colors: active) {
+  #auto-signal { appearance: auto; background-image: none; }
+}
