@@ -1,7 +1,7 @@
 "use strict";
 
 const cachePrefix = "erp-portfolio:" + self.registration.scope + ":";
-const cacheName = cachePrefix + "03b371083cd6e135-bdb8a8aefb294633";
+const cacheName = cachePrefix + "70b2733262348469-bf8d09b59dc149f1";
 const assets = [
   "index.html",
   "ru.html",
@@ -17,8 +17,8 @@ const assets = [
   "app.js?v=fb049bbc915a9b1f",
   "production.js?v=14aae60a07f656e9",
   "spectrum/capture.js?v=70440663d853a1ee",
-  "spectrum/analyzer.js?v=0cbde49e64d31993",
-  "locale.js?v=1cbfad25211081c8",
+  "spectrum/analyzer.js?v=c84f57119c4ea3d2",
+  "locale.js?v=f82104258c999f71",
   "portrait.jpg?v=62ad5da70f65115d"
 ].map(path => new URL(path, self.registration.scope).href);
 

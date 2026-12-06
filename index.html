@@ -31,8 +31,8 @@ window.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
 <script src="app.js?v=fb049bbc915a9b1f" defer></script>
 <script src="production.js?v=14aae60a07f656e9" defer></script>
 <script src="spectrum/capture.js?v=70440663d853a1ee" defer></script>
-<script src="spectrum/analyzer.js?v=0cbde49e64d31993" defer></script>
-<script src="locale.js?v=1cbfad25211081c8" defer></script></head>
+<script src="spectrum/analyzer.js?v=c84f57119c4ea3d2" defer></script>
+<script src="locale.js?v=f82104258c999f71" defer></script></head>
 <body>
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5PTBLWK3" height="0" width="0" style="display:none;visibility:hidden" title="Google Tag Manager"></iframe></noscript>
 <div class="scene" aria-hidden="true"><div class="scene-image"><div class="lamp-cutout" aria-hidden="true"></div><canvas id="clock-face" width="260" height="136"></canvas></div></div>
@@ -91,8 +91,9 @@ window.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
 <section id="spectrum" class="workspace analyzer" aria-labelledby="spectrum-title">
 <header class="section-head"><div><p class="label">CAR AUDIO</p><h1 id="spectrum-title">Car audio spectrum analyzer</h1><p class="audio-intro">Tune your car stereo with a microphone and a 20 Hz–20 kHz sweep. Compare the response before and after EQ, then apply the measured band settings to your head unit.</p></div></header>
 <div class="console analyzer-console"><nav id="audio-modes" aria-label="Measurement mode"><button data-tab="auto" aria-pressed="true">Auto</button><button data-tab="analyzer" aria-pressed="false">Analyzer</button><button data-tab="sweep" aria-pressed="false">Sweep</button><button data-tab="instrument" aria-pressed="false">Instrument</button><button data-tab="track" aria-pressed="false">Track</button></nav>
+<div class="panel" data-mode="analyzer" hidden><button type="button" id="continuous-noise" aria-pressed="false">Play continuous pink noise</button></div>
 <section class="panel input-panel" id="live-display" hidden><div class="mic-row"><canvas id="live-chart" role="img" aria-label="Live microphone spectrum in dBFS"></canvas></div><section id="live"><p id="live-phase">Input spectrum · dBFS</p>
-<progress id="live-progress" value="0" max="1" aria-label="Recording progress"></progress><p class="legend"><span style="--trace:#78adff">Microphone</span></p>
+<progress id="live-progress" value="0" max="1" aria-label="Recording progress"></progress><p class="legend"><span style="--trace:#78adff">Microphone</span> <span id="noise-reference-key" style="--trace:#a6acff" hidden>Reference</span></p>
 
 </section>
 </section>

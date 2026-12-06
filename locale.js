@@ -114,6 +114,8 @@ Measurement mode|Режим измерения
 Auto|Авто
 Start calibration|Запустить калибровку
 Calibration signal|Тестовый сигнал
+Play continuous pink noise|Включить непрерывный розовый шум
+Stop pink noise|Остановить розовый шум
 Pink noise|Розовый шум
 Measuring with pink noise|Измерение с розовым шумом
 Checking microphone · baseline sweep|Проверка микрофона · исходный свип

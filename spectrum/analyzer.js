@@ -232,6 +232,55 @@ function drawComparison() {
 let lastMeasurementMode = 'sweep';
 let mode = 'auto', monitor, monitorTicket = 0, micPending = false;
 let sweepPlayback;
+let continuousNoise = null;
+function stopContinuousNoise() {
+  if (!continuousNoise) return;
+  const {context, source, frame} = continuousNoise;
+  continuousNoise = null;
+  cancelAnimationFrame(frame);
+  source.stop();
+  context.close();
+  $('continuous-noise').textContent = 'Play continuous pink noise';
+  $('continuous-noise').setAttribute('aria-pressed','false');
+  $('noise-reference-key').hidden = true;
+  micUI();
+}
+$('continuous-noise').onclick = async () => {
+  if (continuousNoise) return stopContinuousNoise();
+  const context = new AudioContext();
+  const samples = pinkNoise(context.sampleRate);
+  const source = context.createBufferSource();
+  source.buffer = context.createBuffer(1,samples.length,context.sampleRate);
+  source.buffer.copyToChannel(samples,0);
+  source.loop = true;
+  source.connect(context.destination);
+  const read = makeAnalyser(context,source);
+  const session = {context,source,frame:0};
+  continuousNoise = session;
+  source.start();
+  $('continuous-noise').textContent = 'Stop pink noise';
+  $('continuous-noise').setAttribute('aria-pressed','true');
+  $('noise-reference-key').hidden = false;
+  micUI();
+  try {
+    await context.resume();
+    let last = -100;
+    function tick(now) {
+      if (continuousNoise !== session) return;
+      if (now-last >= 90) {
+        const lines = [{color:referenceColor,points:referencePoints(read())}];
+        if (monitor && microphoneTrace) lines.push({color:accent,points:microphoneTrace});
+        draw($('live-chart'),lines,true);
+        last = now;
+      }
+      session.frame = requestAnimationFrame(tick);
+    }
+    tick(performance.now());
+  } catch(error) {
+    if (continuousNoise === session) { stopContinuousNoise(); status.textContent = error.message; }
+  }
+};
+window.addEventListener('pagehide', stopContinuousNoise);
 function sweepLabel(){return sweepPlayback ? 'Stop playback' : monitor ? 'Run sweep · 20 Hz–20 kHz' : 'Play without microphone';}
 for (const button of document.querySelectorAll('.mic-connect')) {
   button.onclick = () => { if (!monitor && !micPending && !active) startMonitor(); };
@@ -239,7 +288,7 @@ for (const button of document.querySelectorAll('.mic-connect')) {
 function micUI() {
   const on = Boolean(monitor || active);
   if (!active) $('measure').textContent = sweepLabel();
-  $('live-display').hidden = mode !== 'analyzer' || !on;
+  $('live-display').hidden = mode !== 'analyzer' || (!on && !continuousNoise);
   if (!on) updateMeter();
   for (const button of document.querySelectorAll('.mic-connect')) {
     const modes = button.dataset.for || (button.closest('footer') ? 'analyzer' : 'instrument');
@@ -298,7 +347,7 @@ async function startMonitor() {
       m.sampleTime = now;
       microphoneTrace=referencePoints(power);
       drawComparison();
-      draw($('live-chart'),[{color:accent,points:microphoneTrace}],true);
+      if (!continuousNoise) draw($('live-chart'),[{color:accent,points:microphoneTrace}],true);
       if(mode==='instrument' && !preview)drawReference();
     }
     tick(performance.now());
@@ -779,7 +828,7 @@ function renderCharts(){renderEQ();}
 function renderMeasure(){renderEQ();}
 for(const tab of document.querySelectorAll('[data-tab]')) tab.onclick=()=>{
   if(active)return;
-  stopSweepPlayback();stopPreview();mode=tab.dataset.tab;micUI();
+  if (tab.dataset.tab !== mode) stopContinuousNoise();stopSweepPlayback();stopPreview();mode=tab.dataset.tab;micUI();
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b===tab)));
   document.querySelectorAll('[data-mode]').forEach(p=>p.hidden=p.dataset.mode!==mode);
   if(mode==='instrument'){if(referenceTrace)drawReference();else refreshReference();}
@@ -1285,7 +1334,7 @@ function selectProject() {
     if ((link.hash === '#spectrum') === audio) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  if (!audio) { stopSweepPlayback();stopPreview(); stopMonitor(); active?.abort(); }
+  if (!audio) { stopContinuousNoise();stopSweepPlayback();stopPreview(); stopMonitor(); active?.abort(); }
   if (changed) {
     positionShiftOverview();
     document.title = audio ? "Car audio spectrum analyzer and equalizer calibration" : 'Artem Borisenko — Manufacturing ERP';
